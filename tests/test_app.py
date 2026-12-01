@@ -74,6 +74,12 @@ class DashboardSecurityTests(unittest.TestCase):
         app._login_attempts.clear()
         self.temp.cleanup()
 
+    def test_installer_routes_h2_to_tls_nginx_backend(self):
+        script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("acl dashboard_tls_h2 req.ssl_alpn -m sub h2", script)
+        self.assertIn("use_backend kennet_nginx_tls if dashboard_tls_h2", script)
+        self.assertIn("haproxy -c -f", script)
+
     def request(self, path, *, method="GET", body=None, csrf=""):
         data = None if body is None else json.dumps(body).encode()
         headers = {}

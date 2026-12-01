@@ -10,12 +10,17 @@ DEST="/opt/kennet-web-dashboard"
 CORE="/opt/kennet-panel"
 SITE="/etc/nginx/sites-available/kennet-panel"
 UNIT="/etc/systemd/system/kennet-web-dashboard.service"
+HAPROXY="/etc/haproxy/haproxy.cfg"
 if [[ ! -f "${CORE}/services_manager.py" ]]; then
   echo "KEN-NET terminal panel not found at ${CORE}. Install it before the web dashboard." >&2
   exit 1
 fi
 if [[ ! -f "${SITE}" ]]; then
   echo "Managed Nginx site not found at ${SITE}. Complete KEN-NET domain/TLS setup first." >&2
+  exit 1
+fi
+if [[ ! -f "${HAPROXY}" ]]; then
+  echo "Managed HAProxy configuration not found at ${HAPROXY}." >&2
   exit 1
 fi
 
@@ -67,7 +72,9 @@ EOF
 chmod 0644 "${UNIT}"
 
 BACKUP="${SITE}.bak.$(date +%Y%m%d%H%M%S)"
+HAPROXY_BACKUP="${HAPROXY}.bak.dashboard.$(date +%Y%m%d%H%M%S)"
 cp -a "${SITE}" "${BACKUP}"
+cp -a "${HAPROXY}" "${HAPROXY_BACKUP}"
 python3 - "${SITE}" <<'PY'
 from pathlib import Path
 import sys
@@ -95,14 +102,53 @@ if "location ^~ /dashboard/" not in text:
     path.write_text(text, encoding="utf-8")
 PY
 
-if ! nginx -t; then
+python3 - "${HAPROXY}" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+begin = "# BEGIN KEN-NET MANAGED FRONTENDS"
+end = "# END KEN-NET MANAGED FRONTENDS"
+if begin not in text or end not in text:
+    raise SystemExit("Managed KEN-NET HAProxy block not found; refusing to alter unrelated configuration.")
+start = text.index(begin)
+finish = text.index(end, start) + len(end)
+managed = text[start:finish]
+acl = "    acl dashboard_tls_h2 req.ssl_alpn -m sub h2\n"
+route = "    use_backend kennet_nginx_tls if dashboard_tls_h2\n"
+if "acl dashboard_tls_h2 " not in managed:
+    anchor = "    use_backend kennet_openvpn_tcp if ovpn_v2 or ovpn_v1\n"
+    if anchor not in managed or "    server nginx_tls 127.0.0.1:8443 check send-proxy-v2" not in managed:
+        raise SystemExit("Expected KEN-NET TLS and Nginx TLS routes were not found; no HAProxy change was made.")
+    managed = managed.replace(anchor, anchor + acl + route, 1)
+    text = text[:start] + managed + text[finish:]
+    path.write_text(text, encoding="utf-8")
+PY
+
+if ! nginx -t || ! haproxy -c -f "${HAPROXY}"; then
   cp -a "${BACKUP}" "${SITE}"
-  echo "Nginx validation failed; the original site config was restored." >&2
+  cp -a "${HAPROXY_BACKUP}" "${HAPROXY}"
+  echo "Nginx or HAProxy validation failed; the original configurations were restored." >&2
   exit 1
 fi
+
 systemctl daemon-reload
 systemctl enable --now kennet-web-dashboard.service
-systemctl reload nginx.service
+if ! systemctl reload haproxy.service; then
+  cp -a "${BACKUP}" "${SITE}"
+  cp -a "${HAPROXY_BACKUP}" "${HAPROXY}"
+  systemctl reload haproxy.service || true
+  echo "HAProxy reload failed; the original configurations were restored." >&2
+  exit 1
+fi
+if ! systemctl reload nginx.service; then
+  cp -a "${BACKUP}" "${SITE}"
+  cp -a "${HAPROXY_BACKUP}" "${HAPROXY}"
+  systemctl reload haproxy.service || true
+  echo "Nginx reload failed; the original configurations were restored." >&2
+  exit 1
+fi
 
 DOMAIN="$(PYTHONPATH="${CORE}${PYTHONPATH:+:${PYTHONPATH}}" python3 - <<'PY'
 try:
