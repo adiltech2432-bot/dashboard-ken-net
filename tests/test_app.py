@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import http.cookiejar
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import types
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import HTTPCookieProcessor, Request, build_opener
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import app
+
+
+class PrefixedHandler(app.DashboardHandler):
+    """Model the Nginx /dashboard/ prefix-stripping reverse proxy."""
+    def _strip_prefix(self):
+        if self.path.startswith("/dashboard/"):
+            self.path = self.path[len("/dashboard"):]
+
+    def do_GET(self):
+        self._strip_prefix()
+        super().do_GET()
+
+    def do_POST(self):
+        self._strip_prefix()
+        super().do_POST()
+
+    def do_DELETE(self):
+        self._strip_prefix()
+        super().do_DELETE()
+
+
+class DashboardSecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        base = Path(self.temp.name)
+        self.config = base / "auth.json"
+        self.data = base / "data"
+        self.events = self.data / "events.jsonl"
+        self.metrics = self.data / "metrics.jsonl"
+        self.config_path = app.CONFIG_PATH
+        self.data_path = app.DATA_DIR
+        self.events_path = app.EVENTS_PATH
+        self.metrics_path = app.METRICS_PATH
+        self.secure_cookie = app.COOKIE_SECURE
+        app.CONFIG_PATH, app.DATA_DIR = self.config, self.data
+        app.EVENTS_PATH, app.METRICS_PATH = self.events, self.metrics
+        app.COOKIE_SECURE = False
+        app._sessions.clear()
+        app._login_attempts.clear()
+        app.configure_password("test-password-for-dashboard", config_path=self.config)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), PrefixedHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}/dashboard"
+        self.cookies = http.cookiejar.CookieJar()
+        self.client = build_opener(HTTPCookieProcessor(self.cookies))
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        app.CONFIG_PATH, app.DATA_DIR = self.config_path, self.data_path
+        app.EVENTS_PATH, app.METRICS_PATH = self.events_path, self.metrics_path
+        app.COOKIE_SECURE = self.secure_cookie
+        app._sessions.clear()
+        app._login_attempts.clear()
+        self.temp.cleanup()
+
+    def request(self, path, *, method="GET", body=None, csrf=""):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        if csrf:
+            headers["X-CSRF-Token"] = csrf
+        request = Request(self.base_url + path, data=data, headers=headers, method=method)
+        return self.client.open(request, timeout=4)
+
+    def login(self):
+        response = self.request("/api/login", method="POST", body={"password": "test-password-for-dashboard"})
+        self.assertEqual(response.status, 200)
+        session = self.request("/api/session").read()
+        return json.loads(session)["csrf"]
+
+    def test_password_is_hashed_and_verified(self):
+        stored = json.loads(self.config.read_text())
+        self.assertNotIn("test-password-for-dashboard", self.config.read_text())
+        self.assertTrue(app._verify_password("test-password-for-dashboard"))
+        self.assertFalse(app._verify_password("wrong-password-value"))
+        self.assertEqual(stored["version"], 1)
+
+    def test_write_requires_session_and_csrf_token(self):
+        response = None
+        try:
+            response = self.request("/api/services/restart", method="POST", body={"unit": "ssh", "confirm": True})
+        except HTTPError as exc:
+            response = exc
+        self.assertEqual(response.code, 401)
+
+        csrf = self.login()
+        try:
+            response = self.request("/api/services/restart", method="POST", body={"unit": "ssh", "confirm": True})
+        except HTTPError as exc:
+            response = exc
+        self.assertEqual(response.code, 403)
+        self.assertTrue(csrf)
+
+    def test_login_is_rate_limited(self):
+        for _ in range(5):
+            try:
+                self.request("/api/login", method="POST", body={"password": "incorrect-password"})
+            except HTTPError:
+                pass
+        try:
+            self.request("/api/login", method="POST", body={"password": "incorrect-password"})
+        except HTTPError as exc:
+            self.assertEqual(exc.code, 429)
+        else:
+            self.fail("sixth login attempt should be rate limited")
+
+    def test_dashboard_static_route_is_available_without_auth(self):
+        response = self.request("/")
+        self.assertEqual(response.status, 200)
+        self.assertIn('dir="rtl"', response.read().decode())
+
+    def test_openvpn_creation_uses_its_manager(self):
+        record = {"protocol": "openvpn", "cert_cn": "vpn-test", "profile_dir": str(Path(self.temp.name)),
+                  "expires_at": "2026-12-31", "trial": False}
+        manager = types.SimpleNamespace(add_account=lambda username, days, trial=False: record, PROFILES={})
+        services = types.SimpleNamespace(
+            state=lambda: {"domain": "example.test"},
+            account_details=lambda protocol, username: {"username": username, **record},
+        )
+        with patch.dict(sys.modules, {"openvpn_manager": manager}), patch.object(app, "_modules", return_value=(services, object())):
+            created = app._create_account({"protocol": "openvpn", "username": "vpn_test", "days": 30})
+        self.assertEqual(created["account"]["protocol"], "openvpn")
+        self.assertEqual(created["created"]["cert_cn"], "vpn-test")
+
+
+if __name__ == "__main__":
+    unittest.main()

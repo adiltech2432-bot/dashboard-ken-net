@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f20">
+  <title>K E N - N E T | إدارة الخادم</title>
+  <link rel="icon" href="/dashboard/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/dashboard/styles.css">
+  <script src="/dashboard/app.js" defer></script>
+</head>
+<body>
+  <section id="login-screen" class="login-shell" hidden>
+    <div class="login-card">
+      <div class="brand-mark"><img src="/dashboard/logo.svg" alt=""><span class="brand-orbit"></span></div>
+      <p class="eyebrow">SERVER OPERATIONS</p>
+      <h1>لوحة KEN-NET</h1>
+      <p class="muted">سجّل الدخول لإدارة خادمك وحساباتك</p>
+      <form id="login-form">
+        <label for="login-password">كلمة مرور المدير</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="14" placeholder="أدخل كلمة المرور">
+        <button class="button button-primary full" type="submit">دخول آمن <span aria-hidden="true">←</span></button>
+        <p id="login-error" class="form-error" role="alert"></p>
+      </form>
+      <div class="secure-note"><span class="status-dot online"></span> اتصال مشفّر ومحمي</div>
+    </div>
+  </section>
+
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="KEN-NET الرئيسية">
+        <span class="brand-mark small"><img src="/dashboard/logo.svg" alt=""></span>
+        <span><strong>KEN-NET</strong><small>SERVER CONTROL</small></span>
+      </a>
+      <div class="sidebar-label">القائمة الرئيسية</div>
+      <nav class="main-nav" aria-label="القائمة الرئيسية">
+        <button class="nav-link active" data-page="overview"><span class="nav-icon">⌂</span><span>لوحة التحكم</span></button>
+        <button class="nav-link" data-page="create"><span class="nav-icon">＋</span><span>إنشاء حساب</span></button>
+        <button class="nav-link" data-page="accounts"><span class="nav-icon">▤</span><span>الحسابات</span><span class="nav-count" id="nav-count">0</span></button>
+        <button class="nav-link" data-page="settings"><span class="nav-icon">▦</span><span>إعدادات الخادم</span></button>
+        <button class="nav-link" data-page="events"><span class="nav-icon">◷</span><span>سجل النظام</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-health"><span class="pulse"></span><div><strong>مراقبة الخادم</strong><small>التحديث كل 60 ثانية</small></div></div>
+        <div class="side-version">KEN-NET <b id="side-version">—</b><br><span>الإدارة الآمنة • v1</span></div>
+        <button class="logout-button" id="logout-button">↪ تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button id="menu-toggle" class="icon-button menu-toggle" aria-label="فتح القائمة">☰</button>
+        <div class="crumb"><span class="crumb-dot"></span><span id="page-crumb">نظرة عامة</span></div>
+        <div class="top-actions">
+          <span class="live-chip"><i></i> <span>الخادم متصل</span></span>
+          <button id="refresh-button" class="icon-button" title="تحديث البيانات" aria-label="تحديث البيانات">↻</button>
+          <div class="admin-chip"><span class="admin-avatar">م</span><span><b>مدير النظام</b><small id="top-domain">—</small></span></div>
+        </div>
+      </header>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <section id="page-overview" class="page active" aria-labelledby="welcome-title">
+        <div class="welcome-row">
+          <div><p class="eyebrow">مركز عمليات الخادم <span class="eyebrow-line"></span></p><h1 id="welcome-title">مرحبًا بك <span class="accent-text">في لوحة التحكم</span></h1><p class="muted">إليك ملخص حالة الخادم وحسابات KEN-NET.</p></div>
+          <button class="button button-primary" data-go="create"><span>＋</span> إنشاء حساب جديد</button>
+        </div>
+        <div class="metric-grid" id="metric-grid" aria-live="polite">
+          <article class="metric-card cyan"><div class="metric-head"><span>إجمالي الحسابات</span><span class="metric-icon">▤</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عبر جميع البروتوكولات</div><span class="metric-glow"></span></article>
+          <article class="metric-card green"><div class="metric-head"><span>متصلة الآن</span><span class="metric-icon">⌁</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">حسابات لها اتصال حي</div><span class="metric-glow"></span></article>
+          <article class="metric-card amber"><div class="metric-head"><span>تنتهي قريبًا</span><span class="metric-icon">◷</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">خلال الأيام الثلاثة القادمة</div><span class="metric-glow"></span></article>
+          <article class="metric-card rose"><div class="metric-head"><span>منتهية الصلاحية</span><span class="metric-icon">⊘</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">تحتاج إلى مراجعة</div><span class="metric-glow"></span></article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel traffic-panel">
+            <div class="panel-heading"><div><p class="eyebrow">حركة الشبكة</p><h2>استهلاك البيانات</h2></div><div class="range-switch" role="group" aria-label="الفترة الزمنية"><button data-range="24h" class="selected">24 ساعة</button><button data-range="7d">7 أيام</button><button data-range="30d">30 يومًا</button></div></div>
+            <div class="chart-legend"><span><i class="legend-dot down"></i> تنزيل</span><span><i class="legend-dot up"></i> رفع</span><small id="traffic-period">يتم جمع البيانات من وقت تثبيت اللوحة</small></div>
+            <div class="chart-wrap"><svg id="traffic-chart" viewBox="0 0 760 250" role="img" aria-label="رسم استهلاك البيانات للشبكة"></svg></div>
+            <div class="traffic-totals"><div><small>متوسط التنزيل</small><b id="traffic-down">—</b></div><div><small>متوسط الرفع</small><b id="traffic-up">—</b></div><div><small>مدة الاحتفاظ</small><b>30 يومًا</b></div></div>
+          </article>
+          <article class="panel resources-panel">
+            <div class="panel-heading"><div><p class="eyebrow">الحالة اللحظية</p><h2>موارد الخادم</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
+            <div class="resource-overview"><div class="resource-ring" id="cpu-ring"><div><b id="cpu-value">—</b><small>المعالج</small></div></div><div class="resource-ring ram-ring" id="ram-ring"><div><b id="ram-value">—</b><small>الذاكرة</small></div></div></div>
+            <div class="resource-line"><div><span>مساحة القرص</span><b id="disk-label">—</b></div><div class="progress-track"><i id="disk-progress"></i></div></div>
+            <div class="server-mini"><span><i class="server-square"></i><span id="server-os">—</span></span><span id="server-uptime">—</span></div>
+            <div class="server-network"><span>↓ <b id="server-down">—</b></span><span>↑ <b id="server-up">—</b></span></div>
+          </article>
+          <article class="panel service-panel">
+            <div class="panel-heading"><div><p class="eyebrow">مكونات KEN-NET</p><h2>حالة الخدمات</h2></div><button class="text-button" data-go="settings">عرض الكل <span>←</span></button></div>
+            <div class="service-list" id="service-list"></div>
+          </article>
+          <article class="panel activity-panel">
+            <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
+            <div class="timeline" id="recent-events"></div>
+          </article>
+          <article class="panel alerts-panel">
+            <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
+            <div class="alert-list" id="alerts-list"></div>
+          </article>
+        </div>
+        <footer class="page-footer"><span>KEN-NET • تحكم آمن في الخادم</span><span>آخر تحديث <b id="last-updated">—</b></span></footer>
+      </section>
+
+      <section id="page-accounts" class="page" aria-labelledby="accounts-title" hidden>
+        <div class="page-title-row"><div><p class="eyebrow">دليل الحسابات</p><h1 id="accounts-title">الحسابات</h1><p class="muted">عرض وإدارة الحسابات النشطة والمنتهية.</p></div><button class="button button-primary" data-go="create">＋ حساب جديد</button></div>
+        <div class="panel table-panel">
+          <div class="table-toolbar"><div class="filter-tabs" id="protocol-filters"><button class="selected" data-filter="all">الكل <b>0</b></button></div><label class="search-box"><span>⌕</span><input id="account-search" type="search" placeholder="ابحث باسم الحساب..." autocomplete="off"></label></div>
+          <div class="table-scroll"><table><thead><tr><th>الحساب</th><th>البروتوكول</th><th>الحالة</th><th>الاتصالات</th><th>الصلاحية</th><th>إجراءات</th></tr></thead><tbody id="accounts-body"></tbody></table></div>
+          <div class="table-empty" id="accounts-empty" hidden><span>▤</span><b>لا توجد حسابات مطابقة</b><p>أنشئ حسابًا أو غيّر خيارات البحث.</p></div>
+          <div class="table-bottom"><span id="account-count-label">—</span><span>تُحدّث الأعداد من خدمات الخادم مباشرة</span></div>
+        </div>
+      </section>
+
+      <section id="page-create" class="page" aria-labelledby="create-title" hidden>
+        <div class="page-title-row"><div><p class="eyebrow">إدارة الوصول</p><h1 id="create-title">إنشاء حساب</h1><p class="muted">أضف مستخدمًا جديدًا إلى أحد البروتوكولات المفعّلة.</p></div></div>
+        <div class="create-layout"><div class="panel create-panel">
+          <form id="create-form">
+            <div class="form-section-title"><span class="step-number">01</span><div><b>بيانات الحساب</b><small>اختر البروتوكول والاسم</small></div></div>
+            <div class="form-grid"><label>البروتوكول<select id="create-protocol" name="protocol" required></select></label><label>اسم المستخدم<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" placeholder="مثال: user_ahmed" autocomplete="off"></label></div>
+            <div id="ssh-fields" class="form-grid extra-fields"><label>كلمة المرور<input name="password" type="password" minlength="8" placeholder="8 أحرف على الأقل" autocomplete="new-password"></label><label>حد عناوين IP<select name="max_ips"><option value="1">اتصال واحد</option><option value="2">اتصالان</option><option value="5">5 اتصالات</option><option value="0">دون حد</option></select></label></div>
+            <div class="form-section-title second"><span class="step-number">02</span><div><b>مدة الصلاحية</b><small>يمكن تجديد الحساب لاحقًا</small></div></div>
+            <div class="form-grid"><label>مدة الحساب (بالأيام)<input name="days" type="number" value="30" min="1" max="3650" required></label><label class="checkbox-field"><input type="checkbox" name="trial"><span><b>حساب تجريبي</b><small>تطبيق مدة تجريبية حسب البروتوكول</small></span></label></div>
+            <div class="form-note"><span>ⓘ</span><p>تُدار الحسابات عبر مديري KEN-NET الحاليين وتخضع لمؤقت انتهاء الصلاحية في الخادم.</p></div>
+            <div class="form-actions"><button class="button button-primary" type="submit">إنشاء الحساب <span>←</span></button><button class="button button-ghost" type="reset">مسح الحقول</button></div>
+            <p id="create-error" class="form-error" role="alert"></p>
+          </form>
+        </div><aside class="create-aside"><article class="panel info-panel"><span class="info-mark">✳</span><h3>إدارة موحدة</h3><p>يُنشأ الحساب داخل الخدمة الأصلية، وتُطبّق عليه قيودها وانتهاء صلاحيتها التلقائي.</p></article><article class="panel protocol-info"><p class="eyebrow">البروتوكولات المتاحة</p><div id="protocol-info-list"></div></article></aside></div>
+      </section>
+
+      <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
+        <div class="page-title-row"><div><p class="eyebrow">البنية التشغيلية</p><h1 id="settings-title">إعدادات الخادم</h1><p class="muted">تفاصيل الخادم وحالة الخدمات وإجراءاتها.</p></div></div>
+        <div class="settings-grid"><article class="panel server-details-panel"><div class="panel-heading"><div><p class="eyebrow">معلومات النظام</p><h2>الخادم</h2></div><span class="live-chip compact"><i></i> متصل</span></div><div class="details-list" id="server-details"></div></article><article class="panel managed-services-panel"><div class="panel-heading"><div><p class="eyebrow">إدارة التشغيل</p><h2>الخدمات المدارة</h2></div></div><div class="settings-service-list" id="settings-services"></div></article></div>
+      </section>
+
+      <section id="page-events" class="page" aria-labelledby="events-title" hidden>
+        <div class="page-title-row"><div><p class="eyebrow">المراجعة والتدقيق</p><h1 id="events-title">سجل النظام</h1><p class="muted">أحداث اللوحة والإجراءات التي نفذها المدير.</p></div><span class="log-retention">آخر 100 حدث</span></div>
+        <div class="panel log-panel"><div class="log-head"><span>الوقت</span><span>الحدث</span><span>البروتوكول</span><span>الحساب / الخدمة</span><span>النتيجة</span></div><div id="events-list" class="log-list"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+</body>
+</html>

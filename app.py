@@ -1,0 +1,858 @@
+#!/usr/bin/env python3
+"""Authenticated web dashboard adapter for an installed KEN-NET server."""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import hashlib
+import hmac
+import http.cookies
+import json
+import mimetypes
+import os
+import platform
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+ROOT = Path(__file__).resolve().parent
+CORE_PATH = Path(os.environ.get("KENNET_CORE_PATH", "/opt/kennet-panel"))
+if not (CORE_PATH / "services_manager.py").is_file():
+    CORE_PATH = ROOT.parent
+sys.path.insert(0, str(CORE_PATH))
+STATIC = ROOT / "static"
+CONFIG_PATH = Path(os.environ.get("KENNET_WEB_CONFIG", "/etc/kennet-web-dashboard/auth.json"))
+DATA_DIR = Path(os.environ.get("KENNET_WEB_DATA", "/var/lib/kennet-web-dashboard"))
+EVENTS_PATH = DATA_DIR / "events.jsonl"
+METRICS_PATH = DATA_DIR / "metrics.jsonl"
+SESSION_COOKIE = "kennet_web_session"
+SESSION_TTL = 8 * 60 * 60
+COOKIE_SECURE = os.environ.get("KENNET_WEB_COOKIE_SECURE", "1") != "0"
+NAME_RE = re.compile(r"^[A-Za-z0-9_]{3,32}$")
+PROTOCOLS = ("ssh", "vless", "vmess", "trojan", "shadowsocks", "openvpn", "udp", "wireguard", "dnstt")
+PROTOCOL_LABELS = {"ssh": "SSH", "vless": "VLESS", "vmess": "VMess", "trojan": "Trojan",
+                   "shadowsocks": "Shadowsocks", "openvpn": "OpenVPN", "udp": "UDP Custom",
+                   "wireguard": "WireGuard", "dnstt": "DNSTT"}
+SYSTEM_SERVICES = ("ssh", "xray", "haproxy", "nginx", "kennet-dropbear", "openvpn-server@server-tcp",
+                   "openvpn-server@server-udp", "kennet-udp-custom", "wg-quick@wg0", "kennet-dnstt-router")
+ACCOUNT_SERVICES = {
+    "ssh": ("ssh",), "vless": ("xray",), "vmess": ("xray",), "trojan": ("xray",),
+    "shadowsocks": ("xray",), "openvpn": ("openvpn-server@server-tcp",),
+    "udp": ("kennet-udp-custom",), "wireguard": ("wg-quick@wg0",),
+    "dnstt": ("kennet-dnstt-router",),
+}
+_sessions: dict[str, dict[str, object]] = {}
+_login_attempts: dict[str, list[float]] = {}
+_auth_lock = threading.RLock()
+_sample_lock = threading.Lock()
+_last_net: tuple[int, int, float] | None = None
+_last_cpu: tuple[int, int] | None = None
+_last_sample = 0.0
+_cache_lock = threading.Lock()
+_overview_cache: tuple[float, dict] | None = None
+
+
+def _modules():
+    import services_manager
+    import panel
+    return services_manager, panel
+
+
+def _json_bytes(value: object) -> bytes:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _atomic_json(path: Path, value: object, mode: int = 0o600) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_name(f".{path.name}.{secrets.token_hex(6)}")
+    try:
+        temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def configure_password(password: str, config_path: Path = CONFIG_PATH) -> None:
+    if len(password) < 14 or len(password) > 256:
+        raise ValueError("كلمة المرور يجب أن تكون بين 14 و256 حرفًا")
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=1, dklen=64, maxmem=128 * 1024 * 1024)
+    _atomic_json(config_path, {"version": 1, "salt": base64.b64encode(salt).decode(),
+                               "password_hash": base64.b64encode(digest).decode(),
+                               "created_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+
+
+def _verify_password(candidate: str) -> bool:
+    config = _read_json(CONFIG_PATH, {})
+    try:
+        salt = base64.b64decode(config["salt"], validate=True)
+        expected = base64.b64decode(config["password_hash"], validate=True)
+    except (KeyError, ValueError, TypeError):
+        return False
+    actual = hashlib.scrypt(candidate.encode(), salt=salt, n=32768, r=8, p=1, dklen=len(expected), maxmem=128 * 1024 * 1024)
+    return hmac.compare_digest(actual, expected)
+
+
+def _audit(action: str, *, protocol: str = "", username: str = "", result: str = "success") -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    entry = {"time": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+             "action": action[:80], "protocol": protocol, "username": username[:32], "result": result}
+    with _sample_lock:
+        existing = EVENTS_PATH.read_text(encoding="utf-8").splitlines()[-999:] if EVENTS_PATH.exists() else []
+        EVENTS_PATH.write_text("\n".join([*existing, json.dumps(entry, ensure_ascii=False)]) + "\n", encoding="utf-8")
+        os.chmod(EVENTS_PATH, 0o600)
+
+
+def _proc_mem() -> dict[str, int]:
+    values = {}
+    for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+        key, rest = line.split(":", 1)
+        values[key] = int(rest.strip().split()[0]) * 1024
+    total = values.get("MemTotal", 0)
+    available = values.get("MemAvailable", total)
+    return {"total": total, "used": max(0, total - available)}
+
+
+def _proc_cpu() -> tuple[int, int]:
+    fields = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0].split()[1:]
+    nums = [int(x) for x in fields]
+    idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+    return sum(nums), idle
+
+
+def _network_bytes() -> tuple[int, int]:
+    rx = tx = 0
+    for line in Path("/proc/net/dev").read_text(encoding="ascii").splitlines()[2:]:
+        iface, counters = line.split(":", 1)
+        if iface.strip() == "lo":
+            continue
+        numbers = [int(x) for x in counters.split()]
+        if len(numbers) >= 9:
+            rx += numbers[0]
+            tx += numbers[8]
+    return rx, tx
+
+
+def _sample_metrics() -> dict:
+    global _last_net, _last_cpu, _last_sample
+    now = time.time()
+    with _sample_lock:
+        rx, tx = _network_bytes()
+        cpu_total, cpu_idle = _proc_cpu()
+        memory = _proc_mem()
+        rx_rate = tx_rate = cpu_percent = 0.0
+        elapsed = max(1.0, now - _last_sample) if _last_sample else 60.0
+        if _last_net:
+            rx_rate = max(0, rx - _last_net[0]) / elapsed
+            tx_rate = max(0, tx - _last_net[1]) / elapsed
+        if _last_cpu:
+            total_delta, idle_delta = cpu_total - _last_cpu[0], cpu_idle - _last_cpu[1]
+            cpu_percent = 100 * max(0, total_delta - idle_delta) / max(1, total_delta)
+        disk = shutil.disk_usage("/")
+        row = {"time": dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(),
+               "rx_total": rx, "tx_total": tx, "rx_rate": round(rx_rate, 2), "tx_rate": round(tx_rate, 2),
+               "cpu": round(cpu_percent, 1), "ram_used": memory["used"], "ram_total": memory["total"],
+               "disk_used": disk.used, "disk_total": disk.total}
+        _last_net, _last_cpu, _last_sample = (rx, tx, now), (cpu_total, cpu_idle), now
+        return row
+
+
+def _persist_sample(row: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _sample_lock:
+        prior = METRICS_PATH.read_text(encoding="utf-8").splitlines() if METRICS_PATH.exists() else []
+        cutoff = time.time() - 31 * 86400
+        valid = []
+        for line in prior[-50000:]:
+            try:
+                item = json.loads(line)
+                stamp = dt.datetime.fromisoformat(item["time"]).timestamp()
+                if stamp >= cutoff:
+                    valid.append(line)
+            except (KeyError, TypeError, ValueError):
+                continue
+        valid.append(json.dumps(row, separators=(",", ":")))
+        METRICS_PATH.write_text("\n".join(valid) + "\n", encoding="utf-8")
+        os.chmod(METRICS_PATH, 0o600)
+
+
+def _metrics_worker() -> None:
+    while True:
+        try:
+            _persist_sample(_sample_metrics())
+        except (OSError, ValueError, IndexError, KeyError):
+            pass
+        time.sleep(60)
+
+
+def start_metrics() -> None:
+    if os.environ.get("KENNET_WEB_DISABLE_METRICS") == "1":
+        return
+    thread = threading.Thread(target=_metrics_worker, name="kennet-web-metrics", daemon=True)
+    thread.start()
+
+
+def _service_state(unit: str) -> str:
+    try:
+        result = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=2)
+        value = (result.stdout or "").strip().lower()
+        return value if value else "inactive"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _all_accounts() -> list[dict]:
+    services, _ = _modules()
+    raw = services.state().get("accounts", {})
+    records = []
+    now = dt.datetime.now().astimezone()
+    for username, item in raw.items():
+        if not isinstance(item, dict):
+            continue
+        protocol = str(item.get("protocol", "")).casefold()
+        if protocol not in PROTOCOLS:
+            continue
+        expires = str(item.get("expires_at", ""))
+        try:
+            expiry_dt = (dt.datetime.combine(dt.date.fromisoformat(expires), dt.time.min, tzinfo=now.tzinfo)
+                         if len(expires) == 10 else dt.datetime.fromisoformat(expires).astimezone(now.tzinfo))
+            remaining = max(0, (expiry_dt.date() - now.date()).days)
+            expired = expiry_dt <= now
+        except (ValueError, TypeError):
+            remaining, expired = None, False
+        records.append({"username": username, "protocol": protocol, "protocol_label": PROTOCOL_LABELS[protocol],
+                        "expires_at": expires or None, "days_remaining": remaining,
+                        "status": "EXPIRED" if expired else "ACTIVE", "trial": bool(item.get("trial")),
+                        "max_ips": item.get("max_ips") if protocol == "ssh" else None,
+                        "_source": "services"})
+    try:
+        import wireguard_manager
+        peers = wireguard_manager.list_peers()
+        wg_counts = {}
+        for username, item in peers.items():
+            try:
+                connected = bool(wireguard_manager.peer_details(item.get("interface", "wg0"), username).get("connected"))
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                connected = False
+            wg_counts[username] = int(connected)
+            records.append(_external_record(username, "wireguard", item, "wireguard"))
+    except (ImportError, OSError, ValueError, json.JSONDecodeError):
+        wg_counts = {}
+    try:
+        import dnstt_manager
+        for username, item in dnstt_manager.list_accounts().items():
+            records.append(_external_record(username, "dnstt", item, "dnstt"))
+    except (ImportError, OSError, ValueError, json.JSONDecodeError):
+        pass
+    try:
+        import openvpn_manager
+        openvpn_manager.connected_sessions()
+        ovpn_records = {name: record for name, record in raw.items()
+                        if isinstance(record, dict) and record.get("protocol") == "openvpn"}
+        ovpn_counts = {name: 0 for name in ovpn_records}
+        cn_users = {record.get("cert_cn"): name for name, record in ovpn_records.items() if record.get("cert_cn")}
+        for status_file in (Path("/run/openvpn-server/status-server-tcp.log"), Path("/run/openvpn-server/status-server-udp.log")):
+            try:
+                for line in status_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    fields = line.split(",")
+                    if len(fields) > 1 and fields[0] == "CLIENT_LIST" and fields[1] in cn_users:
+                        ovpn_counts[cn_users[fields[1]]] += 1
+            except OSError:
+                pass
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+        ovpn_counts = {}
+    connections: dict[str, int | None] = {}
+    try:
+        for proto in ("ssh", "vless", "vmess", "trojan", "shadowsocks"):
+            try:
+                connections.update(services.active_connections(proto))
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError):
+                pass
+    except (OSError, RuntimeError, ValueError):
+        pass
+    for record in records:
+        proto, user = record["protocol"], record["username"]
+        record["connections"] = ovpn_counts.get(user, 0) if proto == "openvpn" else (wg_counts.get(user, 0) if proto == "wireguard" else connections.get(user))
+        record.pop("_source", None)
+    return sorted(records, key=lambda x: (x["protocol"], x["username"].casefold()))
+
+
+def _external_record(username: str, protocol: str, item: dict, source: str) -> dict:
+    expires = str(item.get("expires_at", ""))
+    try:
+        today = dt.date.today()
+        days = max(0, (dt.date.fromisoformat(expires[:10]) - today).days)
+        expired = dt.datetime.now().astimezone() >= (dt.datetime.fromisoformat(expires).astimezone()
+                  if "T" in expires else dt.datetime.combine(dt.date.fromisoformat(expires), dt.time.min, tzinfo=dt.datetime.now().astimezone().tzinfo))
+    except (ValueError, TypeError):
+        days, expired = None, False
+    return {"username": username, "protocol": protocol, "protocol_label": PROTOCOL_LABELS[protocol],
+            "expires_at": expires or None, "days_remaining": days,
+            "status": "EXPIRED" if expired else "ACTIVE", "trial": bool(item.get("trial")),
+            "connections": 0 if protocol == "wireguard" and item.get("connected") else None,
+            "_source": source}
+
+
+def _overview(force: bool = False) -> dict:
+    global _overview_cache
+    with _cache_lock:
+        if not force and _overview_cache and time.monotonic() - _overview_cache[0] < 5:
+            return _overview_cache[1]
+    services, panel = _modules()
+    state = services.state()
+    accounts = _all_accounts()
+    active = [x for x in accounts if x["status"] == "ACTIVE"]
+    online = sum(x.get("connections") is not None and x["connections"] > 0 for x in active)
+    expired = sum(x["status"] == "EXPIRED" for x in accounts)
+    expiring = sum(x["status"] == "ACTIVE" and x.get("days_remaining") is not None and x["days_remaining"] <= 3 for x in accounts)
+    cpu_text, _, _ = panel._system_metrics()
+    sample = _sample_metrics()
+    uptime_seconds = 0
+    try:
+        uptime_seconds = int(float(Path("/proc/uptime").read_text().split()[0]))
+    except (OSError, ValueError, IndexError):
+        pass
+    info = _system_info(state, sample, cpu_text, uptime_seconds)
+    services_status = [{"unit": unit, "name": _service_label(unit), "status": _service_state(unit)} for unit in SYSTEM_SERVICES]
+    recent = list(reversed(_read_events()))[:8]
+    alerts = _account_alerts(accounts)
+    payload = {"cards": {"total": len(accounts), "online": online, "expiring": expiring, "expired": expired},
+               "system": info, "services": services_status, "recent_events": recent, "alerts": alerts[:8],
+               "domain": state.get("domain", ""), "version": _installed_version()}
+    with _cache_lock:
+        _overview_cache = (time.monotonic(), payload)
+    return payload
+
+
+def _installed_version() -> str:
+    for path in (CORE_PATH / "BUILD", CORE_PATH / "VERSION"):
+        try:
+            text = path.read_text(encoding="utf-8").strip()
+            if text:
+                match = re.match(r"(\d+\.\d+\.\d+)", text)
+                if match:
+                    return match.group(1)
+        except OSError:
+            continue
+    return "—"
+
+
+def _system_info(state: dict, sample: dict, cpu_text: str, uptime_seconds: int) -> dict:
+    os_name = "Unknown Linux"
+    try:
+        os_release = {}
+        for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+            if "=" in line:
+                key, value = line.split("=", 1)
+                os_release[key] = value.strip('"')
+        os_name = os_release.get("PRETTY_NAME", "Unknown Linux")
+    except OSError:
+        pass
+    days, rem = divmod(max(0, uptime_seconds), 86400)
+    hours, rem = divmod(rem, 3600)
+    return {"os": os_name, "hostname": socket.gethostname(), "domain": state.get("domain") or "غير مضبوط",
+            "cpu": sample.get("cpu", 0), "load": cpu_text, "ram_used": sample.get("ram_used", 0),
+            "ram_total": sample.get("ram_total", 0), "ram_percent": round(100*sample.get("ram_used", 0)/max(1,sample.get("ram_total",1)),1),
+            "disk_used": sample.get("disk_used",0), "disk_total": sample.get("disk_total",0),
+            "disk_percent": round(100*sample.get("disk_used",0)/max(1,sample.get("disk_total",1)),1),
+            "uptime": f"{days} يوم، {hours} ساعة", "rx_rate": sample.get("rx_rate",0), "tx_rate": sample.get("tx_rate",0)}
+
+
+def _service_label(unit: str) -> str:
+    return {"ssh": "OpenSSH", "xray": "Xray Core", "haproxy": "بوابة HAProxy", "nginx": "Nginx",
+            "kennet-dropbear": "Dropbear", "openvpn-server@server-tcp": "OpenVPN TCP",
+            "openvpn-server@server-udp": "OpenVPN UDP", "kennet-udp-custom": "UDP Custom",
+            "wg-quick@wg0": "WireGuard", "kennet-dnstt-router": "DNSTT"}.get(unit, unit)
+
+
+def _read_events() -> list[dict]:
+    result = []
+    for line in (EVENTS_PATH.read_text(encoding="utf-8").splitlines()[-1000:] if EVENTS_PATH.exists() else []):
+        try:
+            result.append(json.loads(line))
+        except ValueError:
+            continue
+    return result
+
+
+def _account_alerts(accounts: list[dict]) -> list[dict]:
+    alerts = []
+    for account in accounts:
+        if account["status"] == "EXPIRED":
+            alerts.append({"kind": "expired", "username": account["username"], "protocol": account["protocol_label"],
+                           "message": "انتهت صلاحية الحساب"})
+        elif account.get("days_remaining") is not None and account["days_remaining"] <= 3:
+            alerts.append({"kind": "expiring", "username": account["username"], "protocol": account["protocol_label"],
+                           "message": "تنتهي الصلاحية خلال " + str(account["days_remaining"]) + " يوم"})
+    return alerts
+
+
+def _metrics(range_name: str) -> dict:
+    hours = {"24h": 24, "7d": 168, "30d": 720}.get(range_name)
+    if not hours:
+        raise ValueError("نطاق الرسم غير صالح")
+    cutoff = time.time() - hours * 3600
+    rows = []
+    if METRICS_PATH.exists():
+        for line in METRICS_PATH.read_text(encoding="utf-8").splitlines()[-50000:]:
+            try:
+                row = json.loads(line)
+                if dt.datetime.fromisoformat(row["time"]).timestamp() >= cutoff:
+                    rows.append(row)
+            except (ValueError, KeyError, TypeError):
+                continue
+    return {"range": range_name, "samples": rows, "retention_starts": rows[0]["time"] if rows else None,
+            "sample_interval_seconds": 60}
+
+
+def _account_detail(protocol: str, username: str) -> dict:
+    services, _ = _modules()
+    if protocol not in PROTOCOLS or not NAME_RE.fullmatch(username):
+        raise ValueError("الحساب غير صالح")
+    if protocol in {"ssh", "udp", "vless", "vmess", "trojan", "shadowsocks", "openvpn"}:
+        record = services.account_details(protocol, username)
+        safe = {k: v for k, v in record.items() if k not in {"profile_dir", "cert_cn"}}
+        if protocol == "ssh":
+            safe["connections_data"] = [f"{services.state().get('domain','')}:22@{username}:{record.get('password','غير متاح')}",
+                                        f"{services.state().get('domain','')}:80@{username}:{record.get('password','غير متاح')}",
+                                        f"{services.state().get('domain','')}:443@{username}:{record.get('password','غير متاح')}",
+                                        f"{services.state().get('domain','')}:1-65535@{username}:{record.get('password','غير متاح')}"]
+        elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
+            safe["links"] = services.xray_account_fields(protocol, username, record, services.state().get("domain", ""))
+        elif protocol == "openvpn":
+            safe["profiles"] = _openvpn_profiles(username, record)
+        return {"protocol": protocol, "username": username, "details": safe}
+    if protocol == "wireguard":
+        import wireguard_manager
+        peers = wireguard_manager.list_peers()
+        record = peers.get(username)
+        if not record:
+            raise ValueError("الحساب غير موجود")
+        details = wireguard_manager.peer_details(record.get("interface", "wg0"), username)
+        profile_path = Path(str(record.get("profile", "")))
+        if profile_path.is_file():
+            details["client_profile"] = profile_path.read_text(encoding="utf-8")
+        return {"protocol": protocol, "username": username, "details": details}
+    import dnstt_manager
+    record = dnstt_manager.account_details(username)
+    profile = Path(record.get("key_dir", "")) / "client" / "client.txt"
+    safe = {k: v for k, v in record.items() if k not in {"key_dir", "service_user"}}
+    if profile.is_file():
+        safe["client_profile"] = profile.read_text(encoding="utf-8")
+    return {"protocol": protocol, "username": username, "details": safe}
+
+
+def _openvpn_profiles(username: str, record: dict) -> dict:
+    import openvpn_manager
+    result = {}
+    for name in openvpn_manager.PROFILES:
+        path = Path(record.get("profile_dir", "")) / f"{name}.ovpn"
+        if path.is_file():
+            result[name] = path.read_text(encoding="utf-8")
+    return result
+
+
+def _create_account(body: dict) -> dict:
+    services, _ = _modules()
+    protocol = str(body.get("protocol", "")).casefold()
+    username = str(body.get("username", "")).strip()
+    if protocol not in PROTOCOLS or not NAME_RE.fullmatch(username):
+        raise ValueError("اختر بروتوكولًا واسم حساب من 3 إلى 32 حرفًا إنجليزيًا أو رقمًا أو _")
+    try:
+        days = int(body.get("days", 30))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("مدة الصلاحية يجب أن تكون رقمًا") from exc
+    if not 1 <= days <= 3650:
+        raise ValueError("المدة يجب أن تكون بين يوم واحد و3650 يومًا")
+    trial = bool(body.get("trial", False))
+    if protocol == "ssh":
+        password = str(body.get("password", ""))
+        if len(password) < 8:
+            raise ValueError("كلمة مرور SSH يجب أن تكون 8 أحرف على الأقل")
+        result = {"password": services.ssh_add(username, days, password=password, max_ips=int(body.get("max_ips", 1)))}
+    elif protocol == "udp":
+        result = {"password": services.udp_add(username, days, trial=trial)}
+    elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
+        result = {"credential": services.xray_add(protocol, username, days, trial=trial)}
+    elif protocol == "openvpn":
+        import openvpn_manager
+        result = openvpn_manager.add_account(username, days, trial=trial)
+    elif protocol == "wireguard":
+        import wireguard_manager
+        configs = sorted(Path("/etc/wireguard").glob("*.conf"))
+        if not configs:
+            raise RuntimeError("لا توجد واجهة WireGuard مهيأة")
+        domain = services.state().get("domain", "")
+        port = 51820
+        result = {"profile": str(wireguard_manager.add_peer(configs[0].stem, username, f"{domain}:{port}", days=days, trial=trial))}
+    else:
+        import dnstt_manager
+        profile, dns_records = dnstt_manager.add_account(username, days=days, trial=trial)
+        result = {"profile": str(profile), "dns_records": dns_records}
+    _audit("إنشاء حساب", protocol=protocol, username=username)
+    _invalidate()
+    return {"ok": True, "account": _account_detail(protocol, username), "created": result}
+
+
+def _renew_account(protocol: str, username: str, days: int) -> None:
+    services, _ = _modules()
+    if not 1 <= int(days) <= 3650:
+        raise ValueError("المدة يجب أن تكون بين يوم واحد و3650 يومًا")
+    if protocol == "ssh":
+        services.ssh_renew(username, days)
+    elif protocol == "udp":
+        services.udp_renew(username, days)
+    elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
+        services.xray_renew(protocol, username, days)
+    elif protocol == "openvpn":
+        import openvpn_manager
+        openvpn_manager.renew_account(username, days)
+    elif protocol == "wireguard":
+        import wireguard_manager
+        wireguard_manager.renew_peer(username, days)
+    elif protocol == "dnstt":
+        import dnstt_manager
+        dnstt_manager.renew_account(username, days)
+    else:
+        raise ValueError("البروتوكول غير مدعوم")
+
+
+def _delete_account(protocol: str, username: str) -> None:
+    services, _ = _modules()
+    if protocol == "ssh":
+        services.ssh_remove(username)
+    elif protocol == "udp":
+        services.udp_remove(username)
+    elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
+        services.xray_remove(protocol, username)
+    elif protocol == "openvpn":
+        import openvpn_manager
+        openvpn_manager.delete_account(username)
+    elif protocol == "wireguard":
+        import wireguard_manager
+        record = wireguard_manager.list_peers().get(username)
+        if not record:
+            raise ValueError("الحساب غير موجود")
+        wireguard_manager.remove_peer(record.get("interface", "wg0"), username)
+    elif protocol == "dnstt":
+        import dnstt_manager
+        dnstt_manager.remove_account(username)
+    else:
+        raise ValueError("البروتوكول غير مدعوم")
+
+
+def _change_password(username: str, password: str) -> str:
+    if len(password) < 8:
+        raise ValueError("كلمة المرور يجب أن تكون 8 أحرف على الأقل")
+    services, _ = _modules()
+    return services.ssh_reset_password(username)
+
+
+def _invalidate() -> None:
+    global _overview_cache
+    with _cache_lock:
+        _overview_cache = None
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    server_version = "KEN-NET-Dashboard"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        # Never write request bodies, query values or secrets to stdout/journal.
+        sys.stderr.write("%s - %s\n" % (self.log_date_time_string(), fmt % args))
+
+    def _headers(self, status: int = 200, content_type: str = "application/json; charset=utf-8", length: int = 0):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.end_headers()
+
+    def _send(self, value: object, status: int = 200, content_type: str = "application/json; charset=utf-8"):
+        data = value if isinstance(value, bytes) else _json_bytes(value)
+        self._headers(status, content_type, len(data))
+        self.wfile.write(data)
+
+    def _body(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("حجم الطلب غير صالح") from exc
+        if length < 0 or length > 65536:
+            raise ValueError("حجم الطلب أكبر من الحد")
+        raw = self.rfile.read(length)
+        if not raw:
+            return {}
+        try:
+            value = json.loads(raw)
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ValueError("صيغة الطلب غير صحيحة") from exc
+        if not isinstance(value, dict):
+            raise ValueError("الطلب يجب أن يكون كائنًا")
+        return value
+
+    def _session(self) -> dict | None:
+        cookie = http.cookies.SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+            token = cookie[SESSION_COOKIE].value
+        except (KeyError, http.cookies.CookieError):
+            return None
+        with _auth_lock:
+            session = _sessions.get(token)
+            if not session or float(session["expires"]) < time.time():
+                _sessions.pop(token, None)
+                return None
+            session["expires"] = time.time() + SESSION_TTL
+            return session
+
+    def _require_auth(self, mutation: bool = False) -> dict | None:
+        session = self._session()
+        if session is None:
+            self._send({"error": "انتهت الجلسة، سجل الدخول من جديد"}, HTTPStatus.UNAUTHORIZED)
+            return None
+        if mutation:
+            csrf = self.headers.get("X-CSRF-Token", "")
+            if not hmac.compare_digest(csrf, str(session["csrf"])):
+                self._send({"error": "رمز حماية الطلب غير صالح"}, HTTPStatus.FORBIDDEN)
+                return None
+            origin = self.headers.get("Origin", "")
+            host = self.headers.get("Host", "")
+            proto = self.headers.get("X-Forwarded-Proto", "https")
+            try:
+                parsed = urlparse(origin)
+                if origin and (parsed.netloc.casefold() != host.casefold() or (parsed.scheme != "https" and host not in {"localhost", "127.0.0.1"}) or proto != "https"):
+                    self._send({"error": "مصدر الطلب مرفوض"}, HTTPStatus.FORBIDDEN)
+                    return None
+            except ValueError:
+                self._send({"error": "مصدر الطلب غير صالح"}, HTTPStatus.FORBIDDEN)
+                return None
+        return session
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path.startswith("/api/"):
+            session = self._require_auth()
+            if session is None:
+                return
+            try:
+                if path == "/api/session":
+                    self._send({"authenticated": True, "csrf": session["csrf"]})
+                elif path == "/api/overview":
+                    self._send(_overview(force=True))
+                elif path == "/api/accounts":
+                    params = parse_qs(urlparse(self.path).query)
+                    proto = params.get("protocol", [""])[0]
+                    accounts = _all_accounts()
+                    if proto:
+                        accounts = [x for x in accounts if x["protocol"] == proto]
+                    self._send({"accounts": accounts, "protocols": PROTOCOL_LABELS})
+                elif path.startswith("/api/accounts/"):
+                    parts = [unquote(x) for x in path.split("/")[3:]]
+                    if len(parts) != 2:
+                        raise ValueError("مسار الحساب غير صالح")
+                    self._send(_account_detail(parts[0], parts[1]))
+                elif path == "/api/metrics":
+                    range_name = parse_qs(urlparse(self.path).query).get("range", ["24h"])[0]
+                    self._send(_metrics(range_name))
+                elif path == "/api/events":
+                    self._send({"events": list(reversed(_read_events()))[:100]})
+                elif path == "/api/settings":
+                    self._send(_settings())
+                else:
+                    self._send({"error": "المسار غير موجود"}, HTTPStatus.NOT_FOUND)
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+                self._send({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+        if path in {"/", "/index.html"}:
+            asset = STATIC / "index.html"
+        elif path in {"/app.js", "/styles.css", "/logo.svg"}:
+            asset = STATIC / path.lstrip("/")
+        else:
+            self._send(b"Not found", HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8")
+            return
+        if not asset.is_file():
+            self._send(b"Dashboard assets are missing", HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8")
+            return
+        self._send(asset.read_bytes(), content_type=mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            body = self._body()
+        except ValueError as exc:
+            self._send({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+        if path == "/api/login":
+            self._login(body)
+            return
+        session = self._require_auth(mutation=True)
+        if session is None:
+            return
+        try:
+            if path == "/api/accounts":
+                self._send(_create_account(body), HTTPStatus.CREATED)
+            elif path == "/api/logout":
+                cookie = http.cookies.SimpleCookie()
+                try:
+                    cookie.load(self.headers.get("Cookie", ""))
+                    token = cookie[SESSION_COOKIE].value
+                except (KeyError, http.cookies.CookieError):
+                    token = ""
+                with _auth_lock:
+                    _sessions.pop(token, None)
+                response = _json_bytes({"ok": True})
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(response)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Set-Cookie", f"{SESSION_COOKIE}=; Path=/dashboard/; HttpOnly; SameSite=Strict; Max-Age=0" + ("; Secure" if COOKIE_SECURE else ""))
+                self.end_headers()
+                self.wfile.write(response)
+            elif path.startswith("/api/accounts/") and path.endswith("/renew"):
+                proto, username = [unquote(x) for x in path.split("/")[3:5]]
+                if proto not in PROTOCOLS or not NAME_RE.fullmatch(username):
+                    raise ValueError("الحساب غير صالح")
+                _renew_account(proto, username, int(body.get("days", 30)))
+                _audit("تجديد حساب", protocol=proto, username=username)
+                _invalidate()
+                self._send({"ok": True, "account": _account_detail(proto, username)})
+            elif path.startswith("/api/accounts/") and path.endswith("/password"):
+                proto, username = [unquote(x) for x in path.split("/")[3:5]]
+                if proto != "ssh" or not NAME_RE.fullmatch(username):
+                    raise ValueError("تغيير كلمة المرور متاح لحسابات SSH فقط")
+                password = _modules()[0].ssh_reset_password(username)
+                _audit("تغيير كلمة مرور", protocol=proto, username=username)
+                self._send({"ok": True, "password": password})
+            elif path == "/api/services/restart":
+                unit = str(body.get("unit", ""))
+                allowed = {x["unit"] for x in _overview()["services"]}
+                if unit not in allowed or body.get("confirm") is not True:
+                    raise ValueError("تأكيد أو خدمة غير صالحة")
+                subprocess.run(["systemctl", "restart", unit], check=True, timeout=30, capture_output=True, text=True)
+                _audit("إعادة تشغيل خدمة", username=unit)
+                _invalidate()
+                self._send({"ok": True})
+            else:
+                self._send({"error": "المسار غير موجود"}, HTTPStatus.NOT_FOUND)
+        except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+            self._send({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+    def _login(self, body: dict) -> None:
+        peer = self.client_address[0]
+        if peer in {"127.0.0.1", "::1"}:
+            forwarded_ip = self.headers.get("X-Real-IP", "")
+            if re.fullmatch(r"[0-9A-Fa-f:.]{3,45}", forwarded_ip):
+                peer = forwarded_ip
+        now = time.time()
+        with _auth_lock:
+            attempts = [t for t in _login_attempts.get(peer, []) if now - t < 900]
+            _login_attempts[peer] = attempts
+            if len(attempts) >= 5:
+                self._send({"error": "محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة"}, HTTPStatus.TOO_MANY_REQUESTS)
+                return
+        password = str(body.get("password", ""))
+        if not _verify_password(password):
+            with _auth_lock:
+                _login_attempts.setdefault(peer, []).append(now)
+            _audit("محاولة دخول", result="رفض")
+            self._send({"error": "كلمة المرور غير صحيحة"}, HTTPStatus.UNAUTHORIZED)
+            return
+        token, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
+        with _auth_lock:
+            _login_attempts.pop(peer, None)
+            _sessions[token] = {"csrf": csrf, "expires": now + SESSION_TTL}
+        _audit("تسجيل دخول")
+        response = _json_bytes({"ok": True})
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(response)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Set-Cookie", f"{SESSION_COOKIE}={token}; Path=/dashboard/; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL}" + ("; Secure" if COOKIE_SECURE else ""))
+        self.end_headers()
+        self.wfile.write(response)
+
+    def do_DELETE(self):
+        if self._require_auth(mutation=True) is None:
+            return
+        path = urlparse(self.path).path
+        try:
+            parts = [unquote(x) for x in path.split("/")[3:]]
+            if len(parts) != 2 or parts[0] not in PROTOCOLS or not NAME_RE.fullmatch(parts[1]):
+                raise ValueError("الحساب غير صالح")
+            _delete_account(*parts)
+            _audit("حذف حساب", protocol=parts[0], username=parts[1])
+            _invalidate()
+            self._send({"ok": True})
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+            self._send({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+
+def _settings() -> dict:
+    services, panel = _modules()
+    state = services.state()
+    uptime_seconds = 0
+    try:
+        uptime_seconds = int(float(Path("/proc/uptime").read_text(encoding="ascii").split()[0]))
+    except (OSError, ValueError, IndexError):
+        pass
+    return {"domain": state.get("domain", ""), "version": _installed_version(), "system": _system_info(state, _sample_metrics(), panel._system_metrics()[0], uptime_seconds),
+            "services": [{"unit": unit, "name": _service_label(unit), "status": _service_state(unit)} for unit in SYSTEM_SERVICES],
+            "service_restart_supported": True}
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+    start_metrics()
+    server = ThreadingHTTPServer((host, port), DashboardHandler)
+    server.daemon_threads = True
+    server.serve_forever(poll_interval=0.5)
+
+
+def setup_cli() -> int:
+    if os.geteuid() != 0:
+        print("شغّل إعداد اللوحة بصلاحية root.", file=sys.stderr)
+        return 1
+    print("إعداد كلمة مرور مدير لوحة KEN-NET. استخدم كلمة فريدة لا تقل عن 14 حرفًا.")
+    import getpass
+    first = getpass.getpass("كلمة المرور: ")
+    second = getpass.getpass("أعد كلمة المرور: ")
+    if first != second:
+        print("كلمتا المرور غير متطابقتين.", file=sys.stderr)
+        return 1
+    try:
+        configure_password(first)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(f"حُفظت بيانات الدخول في {CONFIG_PATH} بصلاحيات مقيدة.")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["setup"]:
+        raise SystemExit(setup_cli())
+    serve(os.environ.get("KENNET_WEB_HOST", "127.0.0.1"), int(os.environ.get("KENNET_WEB_PORT", "8765")))
