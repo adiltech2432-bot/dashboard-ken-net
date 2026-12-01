@@ -144,6 +144,19 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(created["account"]["protocol"], "openvpn")
         self.assertEqual(created["created"]["cert_cn"], "vpn-test")
 
+    def test_traffic_chart_samples_report_transferred_bytes(self):
+        now = app.dt.datetime.now(app.dt.timezone.utc)
+        earlier = now - app.dt.timedelta(seconds=60)
+        samples = [
+            {"time": earlier.isoformat(), "rx_total": 1000, "tx_total": 2000, "rx_rate": 0, "tx_rate": 0},
+            {"time": now.isoformat(), "rx_total": 5096, "tx_total": 4048, "rx_rate": 68, "tx_rate": 34},
+        ]
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.metrics.write_text("\n".join(json.dumps(row) for row in samples) + "\n", encoding="utf-8")
+        result = app._metrics("24h")
+        self.assertEqual(result["samples"][-1]["rx_bytes"], 4096)
+        self.assertEqual(result["samples"][-1]["tx_bytes"], 2048)
+
 
 if __name__ == "__main__":
     unittest.main()

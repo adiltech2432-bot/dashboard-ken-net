@@ -410,12 +410,29 @@ def _metrics(range_name: str) -> dict:
         raise ValueError("نطاق الرسم غير صالح")
     cutoff = time.time() - hours * 3600
     rows = []
+    previous = None
     if METRICS_PATH.exists():
         for line in METRICS_PATH.read_text(encoding="utf-8").splitlines()[-50000:]:
             try:
                 row = json.loads(line)
-                if dt.datetime.fromisoformat(row["time"]).timestamp() >= cutoff:
+                timestamp = dt.datetime.fromisoformat(row["time"]).timestamp()
+                if timestamp >= cutoff:
+                    if previous is None:
+                        # The selected range may begin between stored samples.
+                        # Use the measured rate for one sample interval at its edge.
+                        row["rx_bytes"] = max(0, int(float(row.get("rx_rate", 0)) * 60))
+                        row["tx_bytes"] = max(0, int(float(row.get("tx_rate", 0)) * 60))
+                    else:
+                        elapsed = max(0.0, timestamp - previous["timestamp"])
+                        row["rx_bytes"] = max(0, int(row.get("rx_total", 0)) - int(previous["row"].get("rx_total", 0)))
+                        row["tx_bytes"] = max(0, int(row.get("tx_total", 0)) - int(previous["row"].get("tx_total", 0)))
+                        # Ignore implausible gaps rather than assigning a long
+                        # period of traffic to one chart bucket.
+                        if elapsed > 15 * 60:
+                            row["rx_bytes"] = max(0, int(float(row.get("rx_rate", 0)) * 60))
+                            row["tx_bytes"] = max(0, int(float(row.get("tx_rate", 0)) * 60))
                     rows.append(row)
+                previous = {"timestamp": timestamp, "row": row}
             except (ValueError, KeyError, TypeError):
                 continue
     return {"range": range_name, "samples": rows, "retention_starts": rows[0]["time"] if rows else None,
