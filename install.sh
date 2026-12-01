@@ -104,17 +104,19 @@ systemctl daemon-reload
 systemctl enable --now kennet-web-dashboard.service
 systemctl reload nginx.service
 
-DOMAIN="$(python3 - "${CORE}" <<'PY'
-import json, sys
-from pathlib import Path
-path=Path(sys.argv[1]) / "services.json"
+DOMAIN="$(PYTHONPATH="${CORE}${PYTHONPATH:+:${PYTHONPATH}}" python3 - <<'PY'
 try:
-    print(json.loads(path.read_text(encoding="utf-8")).get("domain", ""))
-except (OSError, ValueError):
+    import services_manager
+    print(services_manager.state().get("domain", ""))
+except (ImportError, OSError, ValueError):
     print("")
 PY
 )"
 echo "KEN-NET Web Dashboard installed."
-echo "Open: https://${DOMAIN:-your-domain}/dashboard/"
+if [[ -n "${DOMAIN}" ]]; then
+  echo "Open: https://${DOMAIN}/dashboard/"
+else
+  echo "Domain was not found in KEN-NET settings. Configure the server domain, then open https://<your-domain>/dashboard/"
+fi
 echo "Service status: systemctl status kennet-web-dashboard"
 echo "Audit and metrics data: /var/lib/kennet-web-dashboard (root-only)"
