@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080f20">
   <title>K E N - N E T | إدارة الخادم</title>
-  <link rel="icon" href="/dashboard/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/dashboard/styles.css?v=20261202-1">
-  <script src="/dashboard/app.js?v=20261202-1" defer></script>
+  <link rel="icon" href="/dashboard/logo.svg?v=20261202-2" type="image/svg+xml">
+  <link rel="stylesheet" href="/dashboard/styles.css?v=20261202-2">
+  <script src="/dashboard/app.js?v=20261202-2" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
     <div class="login-card">
-      <div class="brand-mark"><img src="/dashboard/logo.svg" alt=""><span class="brand-orbit"></span></div>
+      <div class="brand-mark"><img src="/dashboard/logo.svg?v=20261202-2" alt=""><span class="brand-orbit"></span></div>
       <p class="eyebrow">SERVER OPERATIONS</p>
       <h1>لوحة KEN-NET</h1>
       <p class="muted">سجّل الدخول لإدارة خادمك وحساباتك</p>
@@ -29,8 +29,8 @@
   <div id="app" class="app-shell" hidden>
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="KEN-NET الرئيسية">
-        <span class="brand-mark small"><img src="/dashboard/logo.svg" alt=""></span>
-        <span><strong>KEN-NET</strong><small>SERVER CONTROL</small></span>
+        <span class="brand-mark small"><img src="/dashboard/logo.svg?v=20261202-2" alt=""></span>
+        <span><strong>KEN-NET</strong><small>VIP VPN</small></span>
       </a>
       <div class="sidebar-label">القائمة الرئيسية</div>
       <nav class="main-nav" aria-label="القائمة الرئيسية">
@@ -49,27 +49,37 @@
 
     <main class="main-area">
       <header class="topbar">
-        <button id="menu-toggle" class="icon-button menu-toggle" aria-label="فتح القائمة">☰</button>
-        <div class="crumb"><span class="crumb-dot"></span><span id="page-crumb">نظرة عامة</span></div>
-        <div class="top-actions">
-          <span class="live-chip"><i></i> <span>الخادم متصل</span></span>
+        <div class="topbar-start">
+          <button id="menu-toggle" class="icon-button menu-toggle" aria-label="فتح القائمة">☰</button>
+          <label class="global-search"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="ابحث عن مستخدم..." autocomplete="off" aria-label="ابحث عن حساب"></label>
+          <div class="crumb"><span class="crumb-dot"></span><span id="page-crumb">نظرة عامة</span></div>
+        </div>
+        <div class="topbar-end">
           <button id="refresh-button" class="icon-button" title="تحديث البيانات" aria-label="تحديث البيانات">↻</button>
-          <div class="admin-chip"><span class="admin-avatar">م</span><span><b>مدير النظام</b><small id="top-domain">—</small></span></div>
+          <button class="notification-button" data-go="accounts" aria-label="تنبيهات الحسابات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg><b id="header-alert-count" hidden>0</b></button>
+          <div class="admin-chip"><span class="admin-avatar">م<i></i></span><span class="admin-copy"><b>مدير النظام</b><small id="top-domain">—</small></span><span class="admin-chevron">⌄</span></div>
         </div>
       </header>
 
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <section id="page-overview" class="page active" aria-labelledby="welcome-title">
-        <div class="welcome-row">
-          <div class="welcome-copy"><p class="eyebrow">مركز عمليات الخادم <span class="eyebrow-line"></span></p><h1 id="welcome-title">مرحبًا بك <span class="accent-text">في لوحة التحكم</span></h1><p class="muted">إليك ملخص حالة الخادم وحسابات KEN-NET.</p><div class="welcome-meta"><span class="live-chip"><i></i> الخادم متصل</span><span class="welcome-domain" id="hero-domain">—</span></div></div>
-          <div class="welcome-visual" aria-hidden="true"><span class="visual-orbit orbit-one"></span><span class="visual-orbit orbit-two"></span><span class="visual-glow"></span><svg viewBox="0 0 160 170" role="presentation"><path class="shield-back" d="M80 8 142 31v43c0 43-25 69-62 88C43 143 18 117 18 74V31L80 8Z"/><path class="shield-front" d="M80 24 128 42v32c0 33-17 54-48 71-31-17-48-38-48-71V42l48-18Z"/><path class="shield-lock" d="M64 77v-9a16 16 0 0 1 32 0v9m-38 0h44v36H58z"/><circle class="shield-key" cx="80" cy="93" r="4"/><path class="shield-key" d="M80 97v8"/></svg><i class="signal signal-one"></i><i class="signal signal-two"></i><i class="signal signal-three"></i></div>
-          <div class="welcome-action"><span class="welcome-service"><i></i><span><b>KEN-NET</b><small>إدارة آمنة • اتصال مباشر</small></span></span><button class="button button-primary" data-go="create"><span>＋</span> إنشاء حساب جديد</button></div>
+        <div class="hero-grid">
+          <article class="hero-status">
+            <div class="hero-status-heading"><span class="status-dot online"></span><b>حالة الخدمة</b><span class="live-chip compact"><i></i> مباشر</span></div>
+            <div class="hero-status-core"><div class="power-orbit"><span>⌁</span></div><div><strong>متصلة الآن</strong><small id="hero-uptime">—</small></div></div>
+            <div class="hero-status-foot"><span>الخادم</span><b id="hero-host">KEN-NET</b><span class="hero-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+          </article>
+          <article class="hero-banner">
+            <div class="hero-copy"><p class="eyebrow">لوحة تحكم الخادم الآمنة</p><h1 id="welcome-title">KEN-NET <span>VIP VPN</span></h1><h2>اتصال آمن <b>•</b> تجربة أسرع</h2><p>إدارة الحسابات والخدمات ومراقبة الخادم من مكان واحد</p><div class="hero-meta"><span class="hero-domain" id="hero-domain">—</span><span><i class="status-dot online"></i> حماية ومراقبة مباشرة</span></div></div>
+            <div class="welcome-visual" aria-hidden="true"><span class="visual-orbit orbit-one"></span><span class="visual-orbit orbit-two"></span><span class="visual-floor"></span><span class="server-stack stack-left"><i></i><i></i><i></i></span><span class="server-stack stack-right"><i></i><i></i><i></i></span><svg viewBox="0 0 220 230" role="presentation"><defs><linearGradient id="shieldFace" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#057aff"/><stop offset=".5" stop-color="#092766"/><stop offset="1" stop-color="#061638"/></linearGradient><linearGradient id="shieldEdge" x1="0" x2="1"><stop stop-color="#29eaff"/><stop offset="1" stop-color="#1671ff"/></linearGradient><filter id="heroGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M110 12 190 44v62c0 54-29 87-80 113-51-26-80-59-80-113V44z" fill="#04112b" stroke="url(#shieldEdge)" stroke-width="6" filter="url(#heroGlow)"/><path d="M110 26 177 52v53c0 45-23 72-67 95-44-23-67-50-67-95V52z" fill="url(#shieldFace)" stroke="#67f2ff" stroke-width="2"/><path d="M86 103V86a24 24 0 0 1 48 0v17m-58 0h68v57H76z" fill="#0a55c2" stroke="#5af4ff" stroke-width="5" stroke-linejoin="round"/><circle cx="110" cy="126" r="7" fill="#b8ffff"/><path d="M110 133v12" stroke="#b8ffff" stroke-width="5" stroke-linecap="round"/></svg><i class="signal signal-one"></i><i class="signal signal-two"></i><i class="signal signal-three"></i></div>
+            <button class="hero-create" data-go="create"><span>＋</span> إنشاء حساب جديد</button>
+          </article>
         </div>
         <div class="metric-grid" id="metric-grid" aria-live="polite">
-          <article class="metric-card cyan"><div class="metric-head"><span>إجمالي الحسابات</span><span class="metric-icon">▤</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عبر جميع البروتوكولات</div><span class="metric-glow"></span></article>
-          <article class="metric-card green"><div class="metric-head"><span>متصلة الآن</span><span class="metric-icon">⌁</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">حسابات لها اتصال حي</div><span class="metric-glow"></span></article>
-          <article class="metric-card amber"><div class="metric-head"><span>تنتهي قريبًا</span><span class="metric-icon">◷</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">خلال الأيام الثلاثة القادمة</div><span class="metric-glow"></span></article>
-          <article class="metric-card rose"><div class="metric-head"><span>منتهية الصلاحية</span><span class="metric-icon">⊘</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">تحتاج إلى مراجعة</div><span class="metric-glow"></span></article>
+          <article class="metric-card cyan"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 1 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عبر جميع البروتوكولات</div><span class="metric-glow"></span></article>
+          <article class="metric-card green"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/><circle cx="18.5" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصلة الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">حسابات لها اتصال حي</div><span class="metric-glow"></span></article>
+          <article class="metric-card amber"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">خلال الأيام الثلاثة القادمة</div><span class="metric-glow"></span></article>
+          <article class="metric-card rose"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">تحتاج إلى مراجعة</div><span class="metric-glow"></span></article>
         </div>
 
         <div class="dashboard-grid">
@@ -93,6 +103,10 @@
           <article class="panel activity-panel">
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
             <div class="timeline" id="recent-events"></div>
+          </article>
+          <article class="panel health-panel">
+            <div class="panel-heading"><div><p class="eyebrow">مراقبة التشغيل</p><h2>جاهزية الخدمات</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
+            <div class="health-content"><div class="health-ring" id="service-health-ring"><div><b id="service-health-value">—</b><small>من الخدمات</small></div></div><div class="health-copy"><strong id="service-health-summary">—</strong><span id="service-health-detail">تُحدّث من حالة الخادم</span></div></div>
           </article>
           <article class="panel alerts-panel">
             <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
