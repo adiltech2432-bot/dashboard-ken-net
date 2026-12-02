@@ -80,6 +80,13 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn("use_backend kennet_nginx_tls if dashboard_tls_h2", script)
         self.assertIn("haproxy -c -f", script)
 
+    def test_installer_prompts_for_primary_domain_and_checks_tls_certificate(self):
+        script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('read -r -p "Domain for the web dashboard [${CONFIGURED_DOMAIN}]: " DOMAIN', script)
+        self.assertIn('requested.casefold() != configured.casefold()', script)
+        self.assertIn('openssl x509 -in "${CERT_DIR}/fullchain.pem" -noout -checkhost "${DOMAIN}" -checkend 0', script)
+        self.assertIn('echo "Open: https://${DOMAIN}/dashboard/"', script)
+
     def request(self, path, *, method="GET", body=None, csrf=""):
         data = None if body is None else json.dumps(body).encode()
         headers = {}

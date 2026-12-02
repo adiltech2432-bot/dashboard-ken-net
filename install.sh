@@ -24,6 +24,46 @@ if [[ ! -f "${HAPROXY}" ]]; then
   exit 1
 fi
 
+CONFIGURED_DOMAIN="$(PYTHONPATH="${CORE}${PYTHONPATH:+:${PYTHONPATH}}" python3 - <<'PY'
+try:
+    import services_manager
+    print(services_manager.state().get("domain", ""))
+except (ImportError, OSError, ValueError):
+    print("")
+PY
+)"
+if [[ -z "${CONFIGURED_DOMAIN}" ]]; then
+  echo "KEN-NET has no configured primary domain. Complete its domain/TLS setup before installing the web dashboard." >&2
+  exit 1
+fi
+
+read -r -p "Domain for the web dashboard [${CONFIGURED_DOMAIN}]: " DOMAIN
+DOMAIN="${DOMAIN:-${CONFIGURED_DOMAIN}}"
+if ! PYTHONPATH="${CORE}${PYTHONPATH:+:${PYTHONPATH}}" python3 - "${DOMAIN}" "${CONFIGURED_DOMAIN}" <<'PY'
+import sys
+import services_manager
+
+requested, configured = sys.argv[1:]
+if not services_manager.DOMAIN_RE.fullmatch(requested):
+    raise SystemExit("Enter a valid domain name.")
+if requested.casefold() != configured.casefold():
+    raise SystemExit("The dashboard domain must match KEN-NET's primary domain. Change KEN-NET's domain and renew its TLS certificate first.")
+PY
+then
+  exit 1
+fi
+
+CERT_DIR="/etc/letsencrypt/live/${DOMAIN}"
+HAPROXY_CERT="/etc/haproxy/certs/${DOMAIN}.pem"
+if [[ ! -s "${CERT_DIR}/fullchain.pem" || ! -s "${CERT_DIR}/privkey.pem" || ! -s "${HAPROXY_CERT}" ]]; then
+  echo "TLS certificate files for ${DOMAIN} are incomplete. Finish KEN-NET certificate setup first." >&2
+  exit 1
+fi
+if ! openssl x509 -in "${CERT_DIR}/fullchain.pem" -noout -checkhost "${DOMAIN}" -checkend 0 >/dev/null 2>&1; then
+  echo "The TLS certificate for ${DOMAIN} is expired or does not cover this domain." >&2
+  exit 1
+fi
+
 SOURCE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 install -d -o root -g root -m 0755 "${DEST}/static"
 install -o root -g root -m 0644 "${SOURCE}/app.py" "${DEST}/app.py"
@@ -150,19 +190,7 @@ if ! systemctl reload nginx.service; then
   exit 1
 fi
 
-DOMAIN="$(PYTHONPATH="${CORE}${PYTHONPATH:+:${PYTHONPATH}}" python3 - <<'PY'
-try:
-    import services_manager
-    print(services_manager.state().get("domain", ""))
-except (ImportError, OSError, ValueError):
-    print("")
-PY
-)"
 echo "KEN-NET Web Dashboard installed."
-if [[ -n "${DOMAIN}" ]]; then
-  echo "Open: https://${DOMAIN}/dashboard/"
-else
-  echo "Domain was not found in KEN-NET settings. Configure the server domain, then open https://<your-domain>/dashboard/"
-fi
+echo "Open: https://${DOMAIN}/dashboard/"
 echo "Service status: systemctl status kennet-web-dashboard"
 echo "Audit and metrics data: /var/lib/kennet-web-dashboard (root-only)"
