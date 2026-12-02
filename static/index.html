@@ -61,8 +61,9 @@
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <section id="page-overview" class="page active" aria-labelledby="welcome-title">
         <div class="welcome-row">
-          <div><p class="eyebrow">مركز عمليات الخادم <span class="eyebrow-line"></span></p><h1 id="welcome-title">مرحبًا بك <span class="accent-text">في لوحة التحكم</span></h1><p class="muted">إليك ملخص حالة الخادم وحسابات KEN-NET.</p></div>
-          <button class="button button-primary" data-go="create"><span>＋</span> إنشاء حساب جديد</button>
+          <div class="welcome-copy"><p class="eyebrow">مركز عمليات الخادم <span class="eyebrow-line"></span></p><h1 id="welcome-title">مرحبًا بك <span class="accent-text">في لوحة التحكم</span></h1><p class="muted">إليك ملخص حالة الخادم وحسابات KEN-NET.</p><div class="welcome-meta"><span class="live-chip"><i></i> الخادم متصل</span><span class="welcome-domain" id="hero-domain">—</span></div></div>
+          <div class="welcome-visual" aria-hidden="true"><span class="visual-orbit orbit-one"></span><span class="visual-orbit orbit-two"></span><span class="visual-glow"></span><svg viewBox="0 0 160 170" role="presentation"><path class="shield-back" d="M80 8 142 31v43c0 43-25 69-62 88C43 143 18 117 18 74V31L80 8Z"/><path class="shield-front" d="M80 24 128 42v32c0 33-17 54-48 71-31-17-48-38-48-71V42l48-18Z"/><path class="shield-lock" d="M64 77v-9a16 16 0 0 1 32 0v9m-38 0h44v36H58z"/><circle class="shield-key" cx="80" cy="93" r="4"/><path class="shield-key" d="M80 97v8"/></svg><i class="signal signal-one"></i><i class="signal signal-two"></i><i class="signal signal-three"></i></div>
+          <div class="welcome-action"><span class="welcome-service"><i></i><span><b>KEN-NET</b><small>إدارة آمنة • اتصال مباشر</small></span></span><button class="button button-primary" data-go="create"><span>＋</span> إنشاء حساب جديد</button></div>
         </div>
         <div class="metric-grid" id="metric-grid" aria-live="polite">
           <article class="metric-card cyan"><div class="metric-head"><span>إجمالي الحسابات</span><span class="metric-icon">▤</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عبر جميع البروتوكولات</div><span class="metric-glow"></span></article>
