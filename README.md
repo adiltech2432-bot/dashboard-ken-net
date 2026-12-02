@@ -1,54 +1,65 @@
 # KEN-NET Web Dashboard
 
-واجهة ويب عربية مستقلة لإدارة خادم KEN-NET المثبّت. تستخدم مديري الحسابات الأصليين في KEN-NET، وتُركّب خلف نطاقه وشهادة TLS عبر Nginx؛ لا تفتح منفذًا عامًا جديدًا.
+An independent Arabic-language web interface for managing an installed KEN-NET server. It uses KEN-NET's existing account managers and runs behind its domain, TLS certificate, HAProxy, and Nginx configuration. It does not expose a new public port.
 
-## المزايا
+## Features
 
-- لوحة RTL متجاوبة مستوحاة من التصميم المرفق، مع ملخص الحسابات والاتصالات والتنبيهات.
-- رسوم إجمالي بايتات التنزيل والرفع لكل فترة وتنبيهات الموارد؛ تُجمع عينات الشبكة كل دقيقة وتحفظ حتى 30 يومًا. لا توجد بيانات تاريخية قبل تثبيت اللوحة.
-- تفاصيل الخادم وحالة الخدمات، مع إجراء مؤكد لإعادة تشغيل خدمة من قائمة مسموحة.
-- إنشاء وعرض وتجديد وحذف حسابات SSH وUDP Custom وXray (VLESS/VMess/Trojan/Shadowsocks) وOpenVPN وWireGuard وDNSTT.
-- تفاصيل الاتصال وملفات العميل التي يديرها KEN-NET؛ تتطلب مصادقة المدير ولا تُكتب في سجل الطلبات.
-- سجل محلي لأحداث الدخول وعمليات الإدارة.
+- Responsive RTL dashboard with account totals, live connections, expiration alerts, server resources, and service health.
+- Download and upload totals for 24-hour, 7-day, and 30-day periods. Samples are collected once per minute and retained for up to 30 days. Historical data before installation is unavailable.
+- Server details and service status, with confirmed restart actions limited to an allowlist.
+- Create, view, renew, and delete SSH, UDP Custom, Xray (VLESS/VMess/Trojan/Shadowsocks), OpenVPN, WireGuard, and DNSTT accounts.
+- Account connection details and client profiles, available only to an authenticated administrator and excluded from request logs.
+- Local event log for sign-ins and administrative actions.
 
-## المتطلبات
+## Requirements
 
-- Ubuntu 24.04 LTS، x86_64.
-- تثبيت KEN-NET الأساسي في `/opt/kennet-panel`، وإعداد نطاقه وشهادة TLS؛ موقع Nginx المدار في `/etc/nginx/sites-available/kennet-panel`.
-- سجل DNS للنطاق يشير إلى الخادم، وHTTPS/TCP 443 متاح من الإنترنت.
+- Ubuntu 24.04 LTS, x86_64.
+- KEN-NET installed at `/opt/kennet-panel` with its primary domain and TLS certificate configured.
+- Managed Nginx site at `/etc/nginx/sites-available/kennet-panel` and managed HAProxy configuration at `/etc/haproxy/haproxy.cfg`.
+- DNS for the primary domain points to the server, and HTTPS/TCP 443 is reachable from the internet.
 
-## التثبيت على الخادم
+## Install on the server
 
-بعد تنزيل هذا المستودع، شغّل من داخله:
+Clone this repository and run the installer:
 
 ```bash
+git clone https://github.com/adiltech2432-bot/dashboard-ken-net.git
+cd dashboard-ken-net
 sudo bash install.sh
 ```
 
-سيطلب التثبيت نطاق الويب. يجب أن يطابق نطاق KEN-NET الرئيسي، وأن يكون له سجل DNS وشهادة صالحة موجودة في إعداد KEN-NET؛ إذا أدخلت نطاقًا مختلفًا فتوقف العملية حتى تغيّر النطاق وتجدد الشهادة عبر KEN-NET أولًا. يتحقق المثبّت من تطابق الشهادة وصلاحيتها قبل تغيير إعدادات Nginx وHAProxy. بعد ذلك سيطلب كلمة مرور مدير فريدة بطول 14 حرفًا على الأقل عند أول تثبيت. تُخزن مشتقة باستخدام scrypt في `/etc/kennet-web-dashboard/auth.json` بصلاحيات root فقط. افتح الرابط الذي يطبعه المثبّت: `https://<domain>/dashboard/`.
+The installer asks which domain to use for the dashboard. Enter the KEN-NET primary domain (the default is shown). A different domain is rejected; change KEN-NET's primary domain and obtain its TLS certificate first. The installer verifies that the certificate is valid for the selected domain and checks Nginx and HAProxy configurations before reloading them.
 
-تحقق من الخدمة:
+On first installation, the setup prompts for a unique administrator password between 14 and 256 characters and asks you to confirm it. Passwords are stored as scrypt hashes in `/etc/kennet-web-dashboard/auth.json`, readable only by root. Re-running the installer preserves existing dashboard credentials.
+
+Open the URL printed by the installer:
+
+```text
+https://<primary-domain>/dashboard/
+```
+
+Check the service and its logs:
 
 ```bash
 sudo systemctl status kennet-web-dashboard --no-pager
 sudo journalctl -u kennet-web-dashboard -n 50 --no-pager
 ```
 
-تغيير كلمة مرور المدير:
+To change the administrator password:
 
 ```bash
 sudo KENNET_WEB_CONFIG=/etc/kennet-web-dashboard/auth.json python3 /opt/kennet-web-dashboard/app.py setup
 ```
 
-## حدود البيانات
+## Data and security notes
 
-- التطبيق لا يخترع بيانات مرور. أعداد SSH تمثل جلسات TCP الموثقة، وأعداد Xray تمثل عناوين IP النشطة حسب StatsService، وOpenVPN يحصي صفوف العميل في ملفات الحالة، وWireGuard يبيّن النظير الذي صافح خلال آخر 3 دقائق. هذه المقاييس ليست دائمًا عدد أجهزة فعلية.
-- رسم البيانات يبدأ الجمع بعد تثبيت اللوحة؛ أول عينة تظهر بعد بدء الخدمة، ولا يمكن استرجاع حركة سابقة.
-- لوحة الويب تعمل بخدمة محلية على `127.0.0.1:8765` وتحتاج صلاحيات root لتنفيذ عمليات KEN-NET. الوصول الخارجي يمر عبر HTTPS وNginx وتسجيل الدخول. لا توجه منفذ 8765 مباشرة إلى الإنترنت.
-- يضيف المثبّت مسار HAProxy يوجّه اتصالات TLS التي تعلن HTTP/2 مباشرة إلى مستمع Nginx TLS في KEN-NET، بينما تبقى الاتصالات الأخرى على مسارها الحالي. يتحقق من إعداد HAProxy وNginx قبل إعادة تحميلهما.
-- الشيفرة لا تتصل بخدمات خارجية ولا تحمل خطوطًا أو مكتبات من CDN.
+- Connection counts are based on available service telemetry: authenticated SSH TCP sessions, active Xray IPs from StatsService, OpenVPN status rows, and WireGuard peers with a handshake in the previous three minutes. These measures do not always equal the number of physical devices.
+- Traffic collection starts when the dashboard is installed. The first sample appears after collection begins; earlier traffic cannot be recovered.
+- The dashboard service listens only on `127.0.0.1:8765` and requires root privileges to manage KEN-NET services. External access is through HTTPS, HAProxy, and Nginx. Do not expose port 8765 directly to the internet.
+- The installer routes TLS connections advertising HTTP/2 to KEN-NET's Nginx TLS listener and keeps other connections on their existing routes. It validates both Nginx and HAProxy before reloading.
+- The application makes no external service calls and loads no fonts or libraries from a CDN.
 
-## تطوير محلي
+## Local development
 
 ```bash
 python -m unittest discover -s tests -v
@@ -56,4 +67,4 @@ python -m py_compile app.py
 node --check static/app.js
 ```
 
-تُشغّل واجهة التطوير على loopback. لتجربة الدخول محليًا، عيّن `KENNET_WEB_CONFIG` إلى مسار مؤقت واستعمل `configure_password` من `app.py`. لا توصل الواجهة إلى خادم عام قبل إعداد HTTPS وبيانات اعتماد مدير قوية.
+The development server binds to loopback. For local login, set `KENNET_WEB_CONFIG` to a temporary path and call `configure_password` from `app.py`. Do not expose the development server publicly without HTTPS and a strong administrator password.

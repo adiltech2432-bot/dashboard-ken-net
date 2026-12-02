@@ -87,6 +87,16 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn('openssl x509 -in "${CERT_DIR}/fullchain.pem" -noout -checkhost "${DOMAIN}" -checkend 0', script)
         self.assertIn('echo "Open: https://${DOMAIN}/dashboard/"', script)
 
+    def test_install_and_admin_password_setup_messages_are_english(self):
+        install_script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
+        setup_start = app.__file__
+        source = Path(setup_start).read_text(encoding="utf-8")
+        setup_cli = source.split("def setup_cli() -> int:", 1)[1].split("if __name__ == \"__main__\":", 1)[0]
+        self.assertNotRegex(install_script, r"[\u0600-\u06FF]")
+        self.assertNotRegex(setup_cli, r"[\u0600-\u06FF]")
+        self.assertIn("Administrator password:", setup_cli)
+        self.assertIn("Confirm administrator password:", setup_cli)
+
     def request(self, path, *, method="GET", body=None, csrf=""):
         data = None if body is None else json.dumps(body).encode()
         headers = {}

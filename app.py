@@ -91,7 +91,7 @@ def _atomic_json(path: Path, value: object, mode: int = 0o600) -> None:
 
 def configure_password(password: str, config_path: Path = CONFIG_PATH) -> None:
     if len(password) < 14 or len(password) > 256:
-        raise ValueError("كلمة المرور يجب أن تكون بين 14 و256 حرفًا")
+        raise ValueError("The administrator password must be between 14 and 256 characters.")
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=1, dklen=64, maxmem=128 * 1024 * 1024)
     _atomic_json(config_path, {"version": 1, "salt": base64.b64encode(salt).decode(),
@@ -851,21 +851,22 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
 
 def setup_cli() -> int:
     if os.geteuid() != 0:
-        print("شغّل إعداد اللوحة بصلاحية root.", file=sys.stderr)
+        print("Run the dashboard setup as root.", file=sys.stderr)
         return 1
-    print("إعداد كلمة مرور مدير لوحة KEN-NET. استخدم كلمة فريدة لا تقل عن 14 حرفًا.")
+    print("Set up the KEN-NET Web Dashboard administrator password.")
+    print("Use a unique password between 14 and 256 characters.")
     import getpass
-    first = getpass.getpass("كلمة المرور: ")
-    second = getpass.getpass("أعد كلمة المرور: ")
+    first = getpass.getpass("Administrator password: ")
+    second = getpass.getpass("Confirm administrator password: ")
     if first != second:
-        print("كلمتا المرور غير متطابقتين.", file=sys.stderr)
+        print("The passwords do not match.", file=sys.stderr)
         return 1
     try:
         configure_password(first)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    print(f"حُفظت بيانات الدخول في {CONFIG_PATH} بصلاحيات مقيدة.")
+    print(f"Administrator credentials saved to {CONFIG_PATH} with restricted permissions.")
     return 0
 
 
