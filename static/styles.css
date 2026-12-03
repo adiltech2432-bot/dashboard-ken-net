@@ -650,3 +650,44 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 @media(min-width:851px){.sidebar{right:0!important;left:auto!important}.main-area{margin-right:var(--sidebar-width)!important;margin-left:0!important}}
 @media(max-width:850px){.sidebar{right:0!important;left:auto!important;transform:translateX(102%)}.sidebar.open{transform:none}.main-area{margin-right:0!important;margin-left:0!important}.brand{height:146px}.brand-logo{width:130px;height:140px}}
 @media(max-width:580px){.topbar-shield{display:none}.topbar{margin-bottom:12px}.hero-banner{background-size:100% 100%,95% auto,auto,auto,auto;background-position:center,left center,center,center,center}.brand{height:140px}.brand-logo{width:121px;height:133px}.metric-card{min-height:88px;padding:10px}.metric-icon{width:39px;height:39px}.metric-value{font-size:22px}}
+
+/* Large-screen parity pass: make the dashboard read at the same visual scale as the reference. */
+@media(min-width:1200px){
+  .sidebar-label{font-size:11px;margin-top:20px;margin-bottom:10px}
+  .nav-link{font-size:14px;min-height:48px;padding:9px 11px}
+  .side-health strong{font-size:14px}.side-health small,.side-version{font-size:11px}
+  .logout-button{font-size:14px;padding:11px 13px}
+  .topbar{height:76px;margin-bottom:19px}
+  .crumb{font-size:15px}.live-chip{font-size:13px;padding:7px 12px}
+  .global-search{height:45px}.global-search input{font-size:13px}
+  .admin-chip b{font-size:13px}.admin-chip small{font-size:11px}
+  .hero-grid{gap:14px;margin-bottom:14px}
+  .hero-status,.hero-banner{height:194px}
+  .hero-status-heading{font-size:14px}.hero-status-core strong{font-size:30px}
+  .hero-copy .eyebrow{font-size:11px}.hero-copy h1{font-size:clamp(30px,2.15vw,39px)}
+  .hero-copy h2{font-size:22px}.hero-copy>p:last-of-type{font-size:12px}
+  .hero-meta{font-size:11px}.hero-domain{font-size:12px}
+  .welcome-visual svg{width:174px;height:184px}
+  .hero-create{font-size:13px;padding:12px 17px}
+  .metric-grid{gap:13px;margin-bottom:15px}
+  .metric-card{min-height:122px;padding:17px 19px}
+  .metric-head{font-size:14px}.metric-foot{font-size:12px}.metric-value{font-size:34px}
+  .metric-icon{width:55px;height:55px}.metric-icon svg{width:29px;height:29px}
+  .dashboard-grid{gap:15px}
+  .traffic-panel,.resources-panel,.service-panel,.activity-panel,.health-panel,.alerts-panel{padding:19px 20px}
+  .panel-heading{margin-bottom:16px}.panel-heading h2{font-size:18px}.panel-heading .eyebrow{font-size:11px}
+  .range-switch button{font-size:12px;padding:6px 11px}.chart-legend{font-size:12px}.chart-legend small{font-size:10px}
+  .chart-wrap{height:224px}.chart-axis{font-size:11px}
+  .traffic-totals{gap:28px;padding-top:14px}.traffic-totals small{font-size:11px}.traffic-totals b{font-size:14px}
+  .resources-panel{min-height:350px}.resource-overview{gap:36px;padding:13px 0 22px}
+  .resource-ring{width:120px;height:120px}.resource-ring b{font-size:23px}.resource-ring small{font-size:11px}
+  .resource-line>div:first-child,.server-mini,.server-network{font-size:11px}
+  .service-row{grid-template-columns:27px minmax(100px,1fr) auto;padding:10px 2px;gap:10px}
+  .service-icon{width:25px;height:25px;font-size:14px}.service-name{font-size:13px}.service-unit{font-size:10px}
+  .status-pill{font-size:11px;padding:4px 9px}
+  .event-item{grid-template-columns:22px minmax(0,1fr) auto;padding:11px 0}
+  .event-title{font-size:13px}.event-sub,.event-time{font-size:11px}
+  .alert-counter{font-size:12px}.alert-item{padding:12px}.alert-symbol{width:30px;height:30px}
+  .alert-body b{font-size:12px}.alert-body small,.text-button{font-size:11px}
+  .page-footer{font-size:11px;padding-top:14px}
+}
