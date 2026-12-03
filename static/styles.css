@@ -649,6 +649,21 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .login-brand{width:172px;height:185px;margin:0 auto 2px;display:grid;place-items:center}.login-brand img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 9px 20px #00aaff45)}
 @media(min-width:851px){.sidebar{right:0!important;left:auto!important}.main-area{margin-right:var(--sidebar-width)!important;margin-left:0!important}}
 @media(max-width:850px){.sidebar{right:0!important;left:auto!important;transform:translateX(102%)}.sidebar.open{transform:none}.main-area{margin-right:0!important;margin-left:0!important}.brand{height:146px}.brand-logo{width:130px;height:140px}}
+
+/* Account details: give connection data enough room and keep labels readable. */
+.modal{width:min(900px,94vw);max-height:min(88vh,900px);border-color:#247fc2;background:linear-gradient(145deg,#0b1c38f5,#07152cf7);box-shadow:0 28px 100px #000b,0 0 34px #087ee322}
+.modal-header{padding:20px 24px;background:linear-gradient(110deg,#0c2850aa,transparent);border-color:#1a4778}
+.modal-header h2{font-size:18px}
+.modal-body{padding:22px 24px}
+.modal-info{grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:16px;padding:12px 14px;font-size:13px;background:rgba(9,27,52,.48)}
+.modal-info:nth-child(even){background:rgba(14,39,70,.45)}
+.modal-info b{font-weight:600;color:#e5f4ff}
+.secret-block{margin-top:13px;padding:15px 16px;border-color:#1c6e85;background:linear-gradient(125deg,#092233,#0a1b30)}
+.secret-block label{font-size:12px;font-weight:700;color:#59d9ee}
+.secret-row code{font-size:12px;line-height:1.8}
+.secret-row button{font-size:11px;padding:7px 12px}
+.modal-actions{padding-top:6px}
+@media(max-width:580px){.modal-header{padding:14px 16px}.modal-header h2{font-size:15px}.modal-body{padding:14px}.modal-info{grid-template-columns:100px minmax(0,1fr);gap:9px;font-size:11px;padding:10px}.secret-block{padding:11px}.secret-row code{font-size:10px}}
 @media(max-width:580px){.topbar-shield{display:none}.topbar{margin-bottom:12px}.hero-banner{background-size:100% 100%,95% auto,auto,auto,auto;background-position:center,left center,center,center,center}.brand{height:140px}.brand-logo{width:121px;height:133px}.metric-card{min-height:88px;padding:10px}.metric-icon{width:39px;height:39px}.metric-value{font-size:22px}}
 
 /* Large-screen parity pass: make the dashboard read at the same visual scale as the reference. */
