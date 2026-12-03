@@ -554,7 +554,7 @@ body:after{
 :root{
   --bg:#030b1e;--sidebar:#06122d;--surface:#071a3d;--surface-2:#0a2250;--surface-3:#102c60;
   --cyan:#08dff4;--blue:#168eff;--green:#00e6ad;--amber:#ffc52e;--rose:#a951ff;
-  --line:#1262b3;--line-soft:#173d73;--radius:15px;--sidebar-width:205px;
+  --line:#1262b3;--line-soft:#173d73;--radius:15px;--sidebar-width:178px;
 }
 html,body{background:#030a1b}
 body{
@@ -653,6 +653,7 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 
 /* Large-screen parity pass: make the dashboard read at the same visual scale as the reference. */
 @media(min-width:1200px){
+  .hero-grid{grid-template-columns:minmax(300px,.82fr) minmax(0,2.18fr)}
   .sidebar-label{font-size:11px;margin-top:20px;margin-bottom:10px}
   .nav-link{font-size:14px;min-height:48px;padding:9px 11px}
   .side-health strong{font-size:14px}.side-health small,.side-version{font-size:11px}
