@@ -106,7 +106,8 @@ RestartSec=3
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectHome=read-only
+ProtectHome=tmpfs
+BindPaths=/home
 ReadWritePaths=/home
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 
