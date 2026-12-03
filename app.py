@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import hmac
 import http.cookies
+import inspect
 import json
 import mimetypes
 import os
@@ -237,9 +238,11 @@ def _all_accounts() -> list[dict]:
             expired = expiry_dt <= now
         except (ValueError, TypeError):
             remaining, expired = None, False
+        disabled = bool(item.get("disabled"))
         records.append({"username": username, "protocol": protocol, "protocol_label": PROTOCOL_LABELS[protocol],
                         "expires_at": expires or None, "days_remaining": remaining,
-                        "status": "EXPIRED" if expired else "ACTIVE", "trial": bool(item.get("trial")),
+                        "status": "EXPIRED" if expired else ("SUSPENDED" if disabled else "ACTIVE"),
+                        "trial": bool(item.get("trial")), "disabled": disabled,
                         "max_ips": item.get("max_ips") if protocol == "ssh" else None,
                         "_source": "services"})
     try:
@@ -303,9 +306,11 @@ def _external_record(username: str, protocol: str, item: dict, source: str) -> d
                   if "T" in expires else dt.datetime.combine(dt.date.fromisoformat(expires), dt.time.min, tzinfo=dt.datetime.now().astimezone().tzinfo))
     except (ValueError, TypeError):
         days, expired = None, False
+    disabled = bool(item.get("disabled"))
     return {"username": username, "protocol": protocol, "protocol_label": PROTOCOL_LABELS[protocol],
             "expires_at": expires or None, "days_remaining": days,
-            "status": "EXPIRED" if expired else "ACTIVE", "trial": bool(item.get("trial")),
+            "status": "EXPIRED" if expired else ("SUSPENDED" if disabled else "ACTIVE"),
+            "trial": bool(item.get("trial")), "disabled": disabled,
             "connections": 0 if protocol == "wireguard" and item.get("connected") else None,
             "_source": source}
 
@@ -446,6 +451,9 @@ def _account_detail(protocol: str, username: str) -> dict:
     if protocol in {"ssh", "udp", "vless", "vmess", "trojan", "shadowsocks", "openvpn"}:
         record = services.account_details(protocol, username)
         safe = {k: v for k, v in record.items() if k not in {"profile_dir", "cert_cn"}}
+        account_state = services.state().get("accounts", {}).get(username, {})
+        safe["disabled"] = bool(account_state.get("disabled"))
+        safe["status"] = "EXPIRED" if services.expiry_reached(str(account_state.get("expires_at", ""))) else ("SUSPENDED" if safe["disabled"] else "ACTIVE")
         if protocol == "ssh":
             safe["connections_data"] = [f"{services.state().get('domain','')}:22@{username}:{record.get('password','غير متاح')}",
                                         f"{services.state().get('domain','')}:80@{username}:{record.get('password','غير متاح')}",
@@ -499,18 +507,47 @@ def _create_account(body: dict) -> dict:
     if not 1 <= days <= 3650:
         raise ValueError("المدة يجب أن تكون بين يوم واحد و3650 يومًا")
     trial = bool(body.get("trial", False))
+    trial_minutes = None
+    if trial:
+        try:
+            trial_minutes = int(body.get("trial_minutes", 0))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("مدة التجربة يجب أن تكون بالدقائق") from exc
+        if not 1 <= trial_minutes <= 1440:
+            raise ValueError("مدة التجربة يجب أن تكون بين دقيقة و24 ساعة")
     if protocol == "ssh":
         password = str(body.get("password", ""))
         if len(password) < 8:
             raise ValueError("كلمة مرور SSH يجب أن تكون 8 أحرف على الأقل")
-        result = {"password": services.ssh_add(username, days, password=password, max_ips=int(body.get("max_ips", 1)))}
+        result = {"password": services.ssh_add(username, days, trial=trial, trial_minutes=trial_minutes,
+                                                password=password, max_ips=int(body.get("max_ips", 1)))}
     elif protocol == "udp":
-        result = {"password": services.udp_add(username, days, trial=trial)}
+        udp_add = services.udp_add
+        if "trial_minutes" in inspect.signature(udp_add).parameters:
+            password = udp_add(username, days, trial=trial, trial_minutes=trial_minutes)
+        else:
+            password = udp_add(username, days, trial=trial)
+            if trial:
+                expiry = services.expiry_timestamp(days, trial_minutes=trial_minutes)
+                expiry_day = dt.date.fromisoformat(expiry[:10])
+                linux_expiry = (expiry_day if len(expiry) == 10 else expiry_day + dt.timedelta(days=1)).isoformat()
+                try:
+                    services._run(["chage", "-E", linux_expiry, username])
+                    data = services.state()
+                    data["accounts"][username]["expires_at"] = expiry
+                    services._atomic(services.STATE, json.dumps(data, indent=2) + "\n")
+                except Exception:
+                    services._run(["userdel", username])
+                    data = services.state()
+                    data.get("accounts", {}).pop(username, None)
+                    services._atomic(services.STATE, json.dumps(data, indent=2) + "\n")
+                    raise
+        result = {"password": password}
     elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
-        result = {"credential": services.xray_add(protocol, username, days, trial=trial)}
+        result = {"credential": services.xray_add(protocol, username, days, trial=trial, trial_minutes=trial_minutes)}
     elif protocol == "openvpn":
         import openvpn_manager
-        result = openvpn_manager.add_account(username, days, trial=trial)
+        result = openvpn_manager.add_account(username, days, trial=trial, trial_minutes=trial_minutes)
     elif protocol == "wireguard":
         import wireguard_manager
         configs = sorted(Path("/etc/wireguard").glob("*.conf"))
@@ -518,14 +555,98 @@ def _create_account(body: dict) -> dict:
             raise RuntimeError("لا توجد واجهة WireGuard مهيأة")
         domain = services.state().get("domain", "")
         port = 51820
-        result = {"profile": str(wireguard_manager.add_peer(configs[0].stem, username, f"{domain}:{port}", days=days, trial=trial))}
+        result = {"profile": str(wireguard_manager.add_peer(configs[0].stem, username, f"{domain}:{port}",
+                                                            days=days, trial=trial, trial_minutes=trial_minutes))}
     else:
         import dnstt_manager
-        profile, dns_records = dnstt_manager.add_account(username, days=days, trial=trial)
+        profile, dns_records = dnstt_manager.add_account(username, days=days, trial=trial, trial_minutes=trial_minutes)
         result = {"profile": str(profile), "dns_records": dns_records}
     _audit("إنشاء حساب", protocol=protocol, username=username)
     _invalidate()
     return {"ok": True, "account": _account_detail(protocol, username), "created": result}
+
+
+def _set_account_enabled(protocol: str, username: str, enabled: bool) -> None:
+    services, _ = _modules()
+    if enabled:
+        account = services.state().get("accounts", {}).get(username, {})
+        expiry = str(account.get("expires_at", "")) if isinstance(account, dict) else ""
+        if expiry and services.expiry_reached(expiry):
+            raise ValueError("لا يمكن تفعيل حساب منتهي الصلاحية؛ جدّد الحساب أولًا")
+    if protocol == "ssh":
+        if hasattr(services, "ssh_set_enabled"):
+            services.ssh_set_enabled(username, enabled)
+            return
+        if username not in services.ssh_list():
+            raise ValueError("Managed SSH account not found")
+        return _set_linux_account_enabled(services, username, enabled, terminate_sessions=True)
+    elif protocol == "udp":
+        if hasattr(services, "udp_set_enabled"):
+            services.udp_set_enabled(username, enabled)
+            return
+        if username not in services.udp_list():
+            raise ValueError("Managed UDP-Custom account not found")
+        return _set_linux_account_enabled(services, username, enabled, terminate_sessions=False)
+    elif protocol in {"vless", "vmess", "trojan", "shadowsocks"}:
+        if hasattr(services, "xray_set_enabled"):
+            services.xray_set_enabled(protocol, username, enabled)
+            return
+        data = services.state()
+        account = data.get("accounts", {}).get(username)
+        if not isinstance(account, dict) or str(account.get("protocol", "")).casefold() != protocol:
+            raise ValueError("Managed Xray account not found")
+        if bool(account.get("disabled")) == (not enabled):
+            return
+        expiry = str(account.get("expires_at", ""))
+        if enabled and (not expiry or services.expiry_reached(expiry)):
+            raise ValueError("لا يمكن تفعيل حساب منتهي الصلاحية؛ جدّد الحساب أولًا")
+        config = services.get_xray_config()
+        if enabled:
+            client = services._xray_client(protocol, username, str(account.get("credential", "")))
+            for inbound in services._managed_protocol_inbounds(protocol, [client]):
+                existing = next((item for item in config.get("inbounds", []) if item.get("tag") == inbound["tag"]), None)
+                if existing is None:
+                    config.setdefault("inbounds", []).append(inbound)
+                else:
+                    clients = existing.setdefault("settings", {}).setdefault("clients", [])
+                    existing["settings"]["clients"] = services._upsert_xray_client(clients, client)
+        else:
+            managed_tags = services._managed_tags(protocol)
+            for inbound in config.get("inbounds", []):
+                if inbound.get("tag") in managed_tags:
+                    inbound.setdefault("settings", {})["clients"] = [
+                        item for item in inbound.get("settings", {}).get("clients", []) if item.get("email") != username]
+        services._write_xray(config)
+        account["disabled"] = not enabled
+        services._atomic(services.STATE, json.dumps(data, indent=2) + "\n")
+        services._invalidate_xray_online_cache()
+        return
+    else:
+        raise ValueError("الإيقاف المؤقت متاح حاليًا لحسابات SSH وXray وUDP Custom فقط")
+
+
+def _set_linux_account_enabled(services, username: str, enabled: bool, *, terminate_sessions: bool) -> None:
+    data = services.state()
+    account = data.get("accounts", {}).get(username)
+    if not isinstance(account, dict):
+        raise ValueError("بيانات الحساب غير موجودة")
+    if bool(account.get("disabled")) == (not enabled):
+        return
+    expiry = str(account.get("expires_at", ""))
+    if enabled and (not expiry or services.expiry_reached(expiry)):
+        raise ValueError("لا يمكن تفعيل حساب منتهي الصلاحية؛ جدّد الحساب أولًا")
+    if enabled:
+        expiry_day = dt.date.fromisoformat(expiry[:10])
+        linux_expiry = (expiry_day if len(expiry) == 10 else expiry_day + dt.timedelta(days=1)).isoformat()
+        services._run(["chage", "-E", linux_expiry, username])
+        services._run(["passwd", "-u", username])
+    else:
+        services._run(["passwd", "-l", username])
+        services._run(["chage", "-E", "1970-01-02", username])
+        if terminate_sessions:
+            subprocess.run(["pkill", "-KILL", "-u", username], capture_output=True, check=False)
+    account["disabled"] = not enabled
+    services._atomic(services.STATE, json.dumps(data, indent=2) + "\n")
 
 
 def _renew_account(protocol: str, username: str, days: int) -> None:
@@ -749,6 +870,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", f"{SESSION_COOKIE}=; Path=/dashboard/; HttpOnly; SameSite=Strict; Max-Age=0" + ("; Secure" if COOKIE_SECURE else ""))
                 self.end_headers()
                 self.wfile.write(response)
+            elif path.startswith("/api/accounts/") and path.endswith("/status"):
+                proto, username = [unquote(x) for x in path.split("/")[3:5]]
+                if proto not in PROTOCOLS or not NAME_RE.fullmatch(username) or not isinstance(body.get("enabled"), bool):
+                    raise ValueError("طلب حالة الحساب غير صالح")
+                _set_account_enabled(proto, username, body["enabled"])
+                _audit("تفعيل حساب" if body["enabled"] else "إيقاف حساب", protocol=proto, username=username)
+                _invalidate()
+                self._send({"ok": True, "account": _account_detail(proto, username)})
             elif path.startswith("/api/accounts/") and path.endswith("/renew"):
                 proto, username = [unquote(x) for x in path.split("/")[3:5]]
                 if proto not in PROTOCOLS or not NAME_RE.fullmatch(username):

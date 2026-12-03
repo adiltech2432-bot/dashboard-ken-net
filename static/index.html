@@ -76,10 +76,10 @@
           </article>
         </div>
         <div class="metric-grid" id="metric-grid" aria-live="polite">
-          <article class="metric-card cyan"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 1 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عبر جميع البروتوكولات</div><span class="metric-glow"></span></article>
-          <article class="metric-card green"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصلة الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">حسابات لها اتصال حي</div><span class="metric-glow"></span></article>
-          <article class="metric-card amber"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">خلال الأيام الثلاثة القادمة</div><span class="metric-glow"></span></article>
-          <article class="metric-card rose"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">تحتاج إلى مراجعة</div><span class="metric-glow"></span></article>
+          <a class="metric-card cyan" href="#accounts" aria-label="عرض جميع الحسابات"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 0 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عرض وإدارة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
+          <a class="metric-card green" href="#accounts?status=online" aria-label="عرض الحسابات المتصلة"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصلة الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">عرض الحسابات المتصلة</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
+          <a class="metric-card amber" href="#accounts?status=expiring" aria-label="عرض الحسابات القريبة من الانتهاء"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">مراجعة مدد الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
+          <a class="metric-card rose" href="#accounts?status=expired" aria-label="عرض الحسابات المنتهية"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">مراجعة الحسابات المنتهية</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
         </div>
 
         <div class="dashboard-grid">
@@ -104,10 +104,6 @@
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
             <div class="timeline" id="recent-events"></div>
           </article>
-          <article class="panel health-panel">
-            <div class="panel-heading"><div><p class="eyebrow">مراقبة التشغيل</p><h2>جاهزية الخدمات</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
-            <div class="health-content"><div class="health-ring" id="service-health-ring"><div><b id="service-health-value">—</b><small>من الخدمات</small></div></div><div class="health-copy"><strong id="service-health-summary">—</strong><span id="service-health-detail">تُحدّث من حالة الخادم</span></div></div>
-          </article>
           <article class="panel alerts-panel">
             <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
             <div class="alert-list" id="alerts-list"></div>
@@ -118,28 +114,39 @@
 
       <section id="page-accounts" class="page" aria-labelledby="accounts-title" hidden>
         <div class="page-title-row"><div><p class="eyebrow">دليل الحسابات</p><h1 id="accounts-title">الحسابات</h1><p class="muted">عرض وإدارة الحسابات النشطة والمنتهية.</p></div><button class="button button-primary" data-go="create">＋ حساب جديد</button></div>
-        <div class="panel table-panel">
-          <div class="table-toolbar"><div class="filter-tabs" id="protocol-filters"><button class="selected" data-filter="all">الكل <b>0</b></button></div><label class="search-box"><span>⌕</span><input id="account-search" type="search" placeholder="ابحث باسم الحساب..." autocomplete="off"></label></div>
-          <div class="table-scroll"><table><thead><tr><th>الحساب</th><th>البروتوكول</th><th>الحالة</th><th>الاتصالات</th><th>الصلاحية</th><th>إجراءات</th></tr></thead><tbody id="accounts-body"></tbody></table></div>
-          <div class="table-empty" id="accounts-empty" hidden><span>▤</span><b>لا توجد حسابات مطابقة</b><p>أنشئ حسابًا أو غيّر خيارات البحث.</p></div>
-          <div class="table-bottom"><span id="account-count-label">—</span><span>تُحدّث الأعداد من خدمات الخادم مباشرة</span></div>
+        <div class="panel account-list-panel">
+          <div class="account-toolbar"><div><p class="eyebrow">قائمة قابلة للبحث والإدارة</p><span id="account-count-label">—</span><span id="account-status-filter" class="account-status-filter" hidden><span id="account-status-label"></span><button type="button" id="clear-account-status">عرض الكل</button></span></div><label class="account-search-box"><span aria-hidden="true">⌕</span><input id="account-search" type="search" placeholder="ابحث باسم الحساب أو البروتوكول..." autocomplete="off" aria-label="البحث في الحسابات"><button type="button" id="clear-account-search" aria-label="مسح البحث" hidden>×</button></label></div>
+          <div class="protocol-filter-wrap"><div class="filter-tabs" id="protocol-filters"><button class="selected" data-filter="all">الكل <b>0</b></button></div></div>
+          <div id="accounts-list" class="account-card-grid" aria-live="polite"></div>
+          <div class="table-empty" id="accounts-empty" hidden><span>▤</span><b>لا توجد حسابات مطابقة</b><p>أنشئ حسابًا جديدًا أو غيّر كلمة البحث.</p><button class="button button-ghost" data-go="create">إنشاء حساب</button></div>
         </div>
       </section>
 
       <section id="page-create" class="page" aria-labelledby="create-title" hidden>
         <div class="page-title-row"><div><p class="eyebrow">إدارة الوصول</p><h1 id="create-title">إنشاء حساب</h1><p class="muted">أضف مستخدمًا جديدًا إلى أحد البروتوكولات المفعّلة.</p></div></div>
-        <div class="create-layout"><div class="panel create-panel">
+        <div class="creation-grid"><div class="panel create-panel primary-create-panel">
           <form id="create-form">
-            <div class="form-section-title"><span class="step-number">01</span><div><b>بيانات الحساب</b><small>اختر البروتوكول والاسم</small></div></div>
+            <div class="creation-heading"><span class="creation-mark blue">01</span><div><p class="eyebrow">حساب رئيسي</p><h2>إنشاء حساب عادي</h2><small>صلاحية بالأيام وبيانات دخول تختارها.</small></div></div>
             <div class="form-grid"><label>البروتوكول<select id="create-protocol" name="protocol" required></select></label><label>اسم المستخدم<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" placeholder="مثال: user_ahmed" autocomplete="off"></label></div>
             <div id="ssh-fields" class="form-grid extra-fields"><label>كلمة المرور<input name="password" type="password" minlength="8" placeholder="8 أحرف على الأقل" autocomplete="new-password"></label><label>حد عناوين IP<select name="max_ips"><option value="1">اتصال واحد</option><option value="2">اتصالان</option><option value="5">5 اتصالات</option><option value="0">دون حد</option></select></label></div>
-            <div class="form-section-title second"><span class="step-number">02</span><div><b>مدة الصلاحية</b><small>يمكن تجديد الحساب لاحقًا</small></div></div>
-            <div class="form-grid"><label>مدة الحساب (بالأيام)<input name="days" type="number" value="30" min="1" max="3650" required></label><label class="checkbox-field"><input type="checkbox" name="trial"><span><b>حساب تجريبي</b><small>تطبيق مدة تجريبية حسب البروتوكول</small></span></label></div>
-            <div class="form-note"><span>ⓘ</span><p>تُدار الحسابات عبر مديري KEN-NET الحاليين وتخضع لمؤقت انتهاء الصلاحية في الخادم.</p></div>
+            <div class="form-grid"><label>مدة الحساب (بالأيام)<input name="days" type="number" value="30" min="1" max="3650" required></label><div class="principal-note"><span>✓</span><div><b>صلاحية رئيسية</b><small>الحساب العادي منفصل عن التجربة</small></div></div></div>
+            <div class="form-note"><span>ⓘ</span><p>تُدار الحسابات عبر خدمات KEN-NET مباشرة. حد IP متاح لحسابات SSH.</p></div>
             <div class="form-actions"><button class="button button-primary" type="submit">إنشاء الحساب <span>←</span></button><button class="button button-ghost" type="reset">مسح الحقول</button></div>
             <p id="create-error" class="form-error" role="alert"></p>
           </form>
-        </div><aside class="create-aside"><article class="panel info-panel"><span class="info-mark">✳</span><h3>إدارة موحدة</h3><p>يُنشأ الحساب داخل الخدمة الأصلية، وتُطبّق عليه قيودها وانتهاء صلاحيتها التلقائي.</p></article><article class="panel protocol-info"><p class="eyebrow">البروتوكولات المتاحة</p><div id="protocol-info-list"></div></article></aside></div>
+        </div>
+        <div class="panel create-panel trial-create-panel">
+          <form id="create-trial-form">
+            <div class="creation-heading"><span class="creation-mark violet">02</span><div><p class="eyebrow">إنشاء سريع</p><h2>حساب تجريبي</h2><small>حدد مدة قصيرة؛ تُولّد بيانات الحساب تلقائيًا.</small></div></div>
+            <div class="form-grid"><label>البروتوكول<select id="trial-protocol" name="protocol" required></select></label><label>مدة التجربة<input name="trial_duration" type="number" value="30" min="1" max="1440" required></label></div>
+            <div class="form-grid"><label>وحدة المدة<select name="trial_unit"><option value="minutes">دقائق</option><option value="hours">ساعات</option></select></label><label>اسم الحساب المُولّد<div class="generated-field"><input name="username" required readonly><button type="button" id="regenerate-trial" aria-label="توليد بيانات جديدة" title="توليد بيانات جديدة">↻</button></div></label></div>
+            <div class="form-grid" id="trial-password-row"><label>كلمة المرور المُولّدة<input name="password" type="text" readonly autocomplete="off"></label><div class="generated-note"><span>✓</span><p>تُستخدم كلمة المرور لحسابات SSH.</p></div></div><p class="trial-credential-note" id="trial-credential-note" hidden>بيانات اتصال البروتوكول المحدد ستُنشأ تلقائيًا وتظهر بعد الإنشاء.</p>
+            <div class="trial-duration-note"><span>◷</span><span>الحد الأقصى 24 ساعة. سينتهي الحساب تلقائيًا بعد المدة المحددة.</span></div>
+            <div class="form-actions"><button class="button button-trial" type="submit">إنشاء الحساب التجريبي <span>←</span></button><button class="button button-ghost" type="reset">مسح الحقول</button></div>
+            <p id="trial-error" class="form-error" role="alert"></p>
+          </form>
+        </div></div>
+        <div class="creation-aside"><article class="panel info-panel"><span class="info-mark">✳</span><h3>إدارة موحدة</h3><p>الحسابات تُنشأ داخل البروتوكول المختار وتُطبّق عليها الصلاحية التلقائية.</p></article><article class="panel protocol-info"><p class="eyebrow">البروتوكولات المتاحة</p><div id="protocol-info-list"></div></article></div>
       </section>
 
       <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
