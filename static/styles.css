@@ -654,6 +654,9 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 /* Large-screen parity pass: make the dashboard read at the same visual scale as the reference. */
 @media(min-width:1200px){
   .hero-grid{grid-template-columns:minmax(300px,.82fr) minmax(0,2.18fr)}
+  .welcome-visual{width:215px;height:198px}
+  .welcome-visual svg{width:194px;height:205px}
+  .service-row{padding-top:7px;padding-bottom:7px}
   .sidebar-label{font-size:11px;margin-top:20px;margin-bottom:10px}
   .nav-link{font-size:14px;min-height:48px;padding:9px 11px}
   .side-health strong{font-size:14px}.side-health small,.side-version{font-size:11px}
