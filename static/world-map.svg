@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 390" fill="none">
+  <defs>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.45" fill="#13AFFF" fill-opacity=".78"/>
+    </pattern>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".45"/></filter>
+    <clipPath id="land">
+      <path d="m69 82 19-31 32-15 29 8 13 19 27 3 15 17-8 20-28 6-9 22-22 7-5 26-21 17-9 28-17-8-5-28-19-13-3-28-18-17 7-25 21-8z"/>
+      <path d="m181 211 22-9 19 12 13 27-3 31-16 26-8 35-17-11-7-31-16-26-3-28z"/>
+      <path d="m192 38 25-17 24 8 7 18-20 14-25-4z"/>
+      <path d="m346 88 15-19 22 4 14 15-12 15-26 2z"/>
+      <path d="m364 116 24-17 27 5 14 18-8 26-16 21-7 38-19 38-20-10-3-37-16-26 6-31-12-15z"/>
+      <path d="m403 77 31-26 41 3 22-17 51 9 24-17 44 13 30-6 33 25-12 22-35-2-17 20-35-5-10 20-25 6-9 24-23-3-18-24-33 2-20-18-23 10-27-13-2-20z"/>
+      <path d="m498 159 22-18 22 8 12 20-13 20-27 2-17-13z"/>
+      <path d="m590 211 29-16 34 8 17 19-11 24-26 9-30-14z"/>
+      <path d="m705 251 22-12 21 9 5 18-22 9-25-8z"/>
+      <path d="m661 294 10-7 12 3-3 10-12 3z"/>
+    </clipPath>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#168FFF" stop-opacity=".12"/><stop offset=".42" stop-color="#19DCFF" stop-opacity=".64"/><stop offset="1" stop-color="#657CFF" stop-opacity=".2"/></linearGradient>
+  </defs>
+  <g clip-path="url(#land)" filter="url(#soft)"><rect width="820" height="390" fill="url(#dots)"/></g>
+  <path d="M51 184c78-92 164-126 245-94 62 24 78 67 133 47 79-28 122-84 219-60 51 13 89 44 119 76" stroke="url(#fade)" stroke-width=".7" stroke-dasharray="2 7" opacity=".65"/>
+  <g fill="#54E8FF" filter="url(#soft)"><circle cx="114" cy="129" r="3"/><circle cx="220" cy="257" r="2.6"/><circle cx="379" cy="144" r="2.6"/><circle cx="471" cy="91" r="2.8"/><circle cx="593" cy="124" r="3.2"/><circle cx="650" cy="218" r="2.8"/></g>
+</svg>

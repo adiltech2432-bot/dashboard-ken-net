@@ -71,6 +71,9 @@ install -o root -g root -m 0644 "${SOURCE}/static/index.html" "${DEST}/static/in
 install -o root -g root -m 0644 "${SOURCE}/static/app.js" "${DEST}/static/app.js"
 install -o root -g root -m 0644 "${SOURCE}/static/styles.css" "${DEST}/static/styles.css"
 install -o root -g root -m 0644 "${SOURCE}/static/logo.svg" "${DEST}/static/logo.svg"
+install -o root -g root -m 0644 "${SOURCE}/static/ken-net-logo.png" "${DEST}/static/ken-net-logo.png"
+install -o root -g root -m 0644 "${SOURCE}/static/ken-net-symbol.png" "${DEST}/static/ken-net-symbol.png"
+install -o root -g root -m 0644 "${SOURCE}/static/world-map.svg" "${DEST}/static/world-map.svg"
 install -d -o root -g root -m 0700 /etc/kennet-web-dashboard /var/lib/kennet-web-dashboard
 
 if [[ ! -f /etc/kennet-web-dashboard/auth.json ]]; then
