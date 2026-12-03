@@ -178,6 +178,7 @@ fi
 
 systemctl daemon-reload
 systemctl enable --now kennet-web-dashboard.service
+systemctl restart kennet-web-dashboard.service
 if ! systemctl reload haproxy.service; then
   cp -a "${BACKUP}" "${SITE}"
   cp -a "${HAPROXY_BACKUP}" "${HAPROXY}"

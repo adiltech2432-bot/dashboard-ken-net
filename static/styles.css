@@ -604,7 +604,7 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .hero-status{background:radial-gradient(ellipse at 72% 55%,#00e5ae31,transparent 38%),linear-gradient(135deg,#003b4b,#052b4a 58%,#061a3e);border-color:#00edb695;box-shadow:inset 0 1px #d7fff26b,inset 0 -1px #00d7a52b,0 15px 35px #0006,0 0 23px #00d3a91f}
 .hero-status-heading{font-size:12px}.hero-status-core strong{font-size:26px;color:#00efb3;text-shadow:0 0 17px #00e8ad75}
 .power-orbit{width:83px;height:83px;border-width:6px;background:radial-gradient(circle,#00cb9231,#0034344a);box-shadow:0 0 24px #00ebaa5c,inset 0 2px #affffb52}
-.power-orbit span{font:800 36px/1 Inter,sans-serif;color:#c8fff3;text-shadow:0 0 11px #00f2ac}
+.power-orbit span{font:800 36px/1 Inter,sans-serif;color:#c8fff3;text-shadow:0 0 11px #00f2ac;transform:none}
 .hero-live-bars i{box-shadow:0 0 9px #00e6a8}
 .hero-banner{
   background-image:linear-gradient(90deg,rgba(3,21,52,.12),rgba(3,19,49,.10) 43%,rgba(5,19,51,.70) 63%,rgba(5,17,46,.70)),url('/dashboard/world-map.svg?v=20261203-1'),radial-gradient(ellipse at 20% 80%,rgba(0,188,255,.34),transparent 40%),radial-gradient(ellipse at 57% 0%,rgba(47,104,255,.30),transparent 45%),linear-gradient(110deg,#062b5c,#091b48 56%,#0b1940);
