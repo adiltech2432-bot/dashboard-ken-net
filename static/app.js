@@ -36,7 +36,17 @@
     renderAlerts(data.alerts)
   }
   function renderResources(s={}){const cpu=Math.min(100,Number(s.cpu||0)),ram=Math.min(100,Number(s.ram_percent||0)),disk=Math.min(100,Number(s.disk_percent||0));$('#cpu-value').textContent=`${cpu.toFixed(0)}%`;$('#ram-value').textContent=`${ram.toFixed(0)}%`;$(`#cpu-ring`).style.setProperty('--percent',`${cpu}%`);$('#ram-ring').style.setProperty('--percent',`${ram}%`);$('#disk-label').textContent=`${fmtBytes(s.disk_used)} / ${fmtBytes(s.disk_total)} · ${disk.toFixed(0)}%`;$('#disk-progress').style.width=`${disk}%`;$('#server-os').textContent=s.os||'—';$('#server-uptime').textContent=s.uptime||'—';$('#server-down').textContent=fmtRate(s.rx_rate);$('#server-up').textContent=fmtRate(s.tx_rate)}
-  function renderServices(services=[]){$('#service-list').innerHTML=services.slice(0,7).map(s=>{const active=s.status==='active';const unk=s.status==='unknown';return `<div class="service-row"><span class="service-icon">⌁</span><span class="service-name">${esc(s.name)}<small class="service-unit">${esc(s.unit)}</small></span><span class="status-pill ${active?'active':unk?'unknown':''}">${active?'يعمل':unk?'غير معروف':'متوقف'}</span></div>`}).join('')||'<div class="empty-inline">لا توجد خدمات مسجلة</div>'}
+  function serviceIcon(service){
+    const key=`${service.name||''} ${service.unit||''}`.toLowerCase();
+    if(/ssh/.test(key))return '<svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m8 0h6"/></svg>';
+    if(/xray|vless|vmess|trojan/.test(key))return '<svg viewBox="0 0 24 24"><path d="m3 11 18-8-6.5 18-3.2-7.3L3 11Z"/><path d="m11.3 13.7 4.2-4.2"/></svg>';
+    if(/haproxy/.test(key))return '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+    if(/nginx/.test(key))return '<svg viewBox="0 0 24 24"><path d="M5 19V5l14 14V5"/></svg>';
+    if(/dropbear/.test(key))return '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg>';
+    if(/openvpn/.test(key))return '<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.3 8.2-8 10-4.7-1.8-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+    return '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  }
+  function renderServices(services=[]){$('#service-list').innerHTML=services.slice(0,7).map(s=>{const active=s.status==='active';const unk=s.status==='unknown';return `<div class="service-row"><span class="service-icon" aria-hidden="true">${serviceIcon(s)}</span><span class="service-name">${esc(s.name)}<small class="service-unit">${esc(s.unit)}</small></span><span class="status-pill ${active?'active':unk?'unknown':''}">${active?'يعمل':unk?'غير معروف':'متوقف'}</span></div>`}).join('')||'<div class="empty-inline">لا توجد خدمات مسجلة</div>'}
   function renderServiceHealth(services=[]){
     const total=services.length,active=services.filter(service=>service.status==='active').length;
     const percent=total?Math.round(active*100/total):0;

@@ -691,3 +691,5 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
   .alert-body b{font-size:12px}.alert-body small,.text-button{font-size:11px}
   .page-footer{font-size:11px;padding-top:14px}
 }
+.service-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:1200px){.service-icon svg{width:18px;height:18px}}
