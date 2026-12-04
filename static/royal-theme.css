@@ -218,7 +218,7 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 .resources-panel .server-network{margin-top:8px!important;padding-top:12px!important;border-top:1px solid #eee9f5!important}
 .service-panel{display:flex!important;flex-direction:column!important;min-height:205px!important}
 .service-panel .service-list{flex:0 0 auto;align-content:start;margin-top:10px!important}
-.activity-panel .timeline{max-height:180px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbb7e2 transparent}
+.activity-panel .timeline{max-height:130px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbb7e2 transparent}
 .activity-panel .event-item{min-height:43px}
 
 .modal-info,.modal-info:nth-child(even){margin:0 0 7px!important;padding:10px 12px!important;border:1px solid #eee8f5!important;border-radius:10px!important;background:#fcfaff!important;color:#332342!important;font-size:12px!important;line-height:1.55!important}
