@@ -748,3 +748,15 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 @media(max-width:1150px){.hero-grid{gap:10px}.metric-grid{gap:9px}.dashboard-grid{gap:10px}}
 @media(max-width:850px){.accounts-table-wrap{padding:0 7px 8px}.account-detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.account-detail-summary>.account-state-pill,.account-detail-summary>.connection-state-pill{justify-self:start}}
 @media(max-width:580px){.hero-grid{gap:9px;margin-bottom:9px}.metric-grid{gap:8px;margin-bottom:9px}.dashboard-grid{gap:9px}.accounts-table{min-width:870px}.accounts-table thead th{padding:10px}.account-table-row td{padding:9px 10px}.account-detail-summary{grid-template-columns:1fr 1fr}.modal-actions{gap:7px}.modal-actions button{flex:1 1 auto}}
+
+/* Keep account actions visually distinct inside the detail modal. */
+.modal-actions button.action-toggle{border:1px solid #8a672d;background:linear-gradient(135deg,#392b17,#2d2418);color:#ffd27a}
+.modal-actions button.action-toggle.resume{border-color:#286b58;background:linear-gradient(135deg,#10332c,#142a29);color:#75e4bf}
+.modal-actions button.action-delete{border:1px solid #873d58;background:linear-gradient(135deg,#3b1e2b,#2b1b29);color:#ff9bb0}
+.modal-actions button.action-renew{border:1px solid #276dad;background:linear-gradient(135deg,#1266ad,#174c82);color:#e4f5ff}
+
+/* Use the otherwise empty middle track for the recent-events card. */
+@media(min-width:1151px){
+  .activity-panel{grid-column:span 2}
+  .alerts-panel{grid-column:3;align-self:start}
+}
