@@ -203,6 +203,7 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 .login-card>.muted{color:#746681!important;font-size:12px!important}
 .login-card form{margin-top:19px!important}
 .login-card label{color:#4e3d5e!important;font-size:12px!important;font-weight:700!important}
+.login-card label[for="login-password"]{margin-bottom:4px!important;line-height:1.5!important}
 .login-card input{color:#f5efff!important;border-color:#6030ad!important;background:#15102b!important}
 .login-card input::placeholder{color:#b6a9cc!important}
 .login-card input:focus{border-color:#7d45e4!important;box-shadow:0 0 0 3px #7d45e426!important}
