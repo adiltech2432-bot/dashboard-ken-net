@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#04102a">
   <title>K E N - N E T | إدارة الخادم</title>
   <link rel="icon" href="/dashboard/ken-net-symbol.png?v=20261203-7" type="image/png">
-  <link rel="stylesheet" href="/dashboard/styles.css?v=20261203-9">
-  <script src="/dashboard/app.js?v=20261203-9" defer></script>
+  <link rel="stylesheet" href="/dashboard/styles.css?v=20261203-10">
+  <script src="/dashboard/app.js?v=20261203-10" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -117,7 +117,12 @@
         <div class="panel account-list-panel">
           <div class="account-toolbar"><div><p class="eyebrow">قائمة قابلة للبحث والإدارة</p><span id="account-count-label">—</span><span id="account-status-filter" class="account-status-filter" hidden><span id="account-status-label"></span><button type="button" id="clear-account-status">عرض الكل</button></span></div><label class="account-search-box"><span aria-hidden="true">⌕</span><input id="account-search" type="search" placeholder="ابحث باسم الحساب أو البروتوكول..." autocomplete="off" aria-label="البحث في الحسابات"><button type="button" id="clear-account-search" aria-label="مسح البحث" hidden>×</button></label></div>
           <div class="protocol-filter-wrap"><div class="filter-tabs" id="protocol-filters"><button class="selected" data-filter="all">الكل <b>0</b></button></div></div>
-          <div id="accounts-list" class="account-card-grid" aria-live="polite"></div>
+          <div class="accounts-table-wrap">
+            <table class="accounts-table" aria-label="قائمة حسابات KEN-NET">
+              <thead><tr><th scope="col">الحساب</th><th scope="col">الحالة</th><th scope="col">الاتصال الآن</th><th scope="col">المدة المتبقية</th><th scope="col">تاريخ الانتهاء</th><th scope="col">آخر ظهور مرصود</th></tr></thead>
+              <tbody id="accounts-list" aria-live="polite"></tbody>
+            </table>
+          </div>
           <div class="table-empty" id="accounts-empty" hidden><span>▤</span><b>لا توجد حسابات مطابقة</b><p>أنشئ حسابًا جديدًا أو غيّر كلمة البحث.</p><button class="button button-ghost" data-go="create">إنشاء حساب</button></div>
         </div>
       </section>

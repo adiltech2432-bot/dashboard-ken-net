@@ -35,6 +35,7 @@ CONFIG_PATH = Path(os.environ.get("KENNET_WEB_CONFIG", "/etc/kennet-web-dashboar
 DATA_DIR = Path(os.environ.get("KENNET_WEB_DATA", "/var/lib/kennet-web-dashboard"))
 EVENTS_PATH = DATA_DIR / "events.jsonl"
 METRICS_PATH = DATA_DIR / "metrics.jsonl"
+LAST_SEEN_PATH = DATA_DIR / "account_last_seen.json"
 SESSION_COOKIE = "kennet_web_session"
 SESSION_TTL = 8 * 60 * 60
 COOKIE_SECURE = os.environ.get("KENNET_WEB_COOKIE_SECURE", "1") != "0"
@@ -59,6 +60,8 @@ _last_net: tuple[int, int, float] | None = None
 _last_cpu: tuple[int, int] | None = None
 _last_sample = 0.0
 _cache_lock = threading.Lock()
+_last_seen_lock = threading.RLock()
+_last_seen_cache: dict[str, str] | None = None
 _overview_cache: tuple[float, dict] | None = None
 
 
@@ -248,15 +251,18 @@ def _all_accounts() -> list[dict]:
     try:
         import wireguard_manager
         peers = wireguard_manager.list_peers()
+        wg_measured = True
         wg_counts = {}
         for username, item in peers.items():
             try:
                 connected = bool(wireguard_manager.peer_details(item.get("interface", "wg0"), username).get("connected"))
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-                connected = False
-            wg_counts[username] = int(connected)
+                wg_counts[username] = None
+            else:
+                wg_counts[username] = int(connected)
             records.append(_external_record(username, "wireguard", item, "wireguard"))
     except (ImportError, OSError, ValueError, json.JSONDecodeError):
+        wg_measured = False
         wg_counts = {}
     try:
         import dnstt_manager
@@ -264,6 +270,7 @@ def _all_accounts() -> list[dict]:
             records.append(_external_record(username, "dnstt", item, "dnstt"))
     except (ImportError, OSError, ValueError, json.JSONDecodeError):
         pass
+    ovpn_measured = False
     try:
         import openvpn_manager
         openvpn_manager.connected_sessions()
@@ -273,7 +280,9 @@ def _all_accounts() -> list[dict]:
         cn_users = {record.get("cert_cn"): name for name, record in ovpn_records.items() if record.get("cert_cn")}
         for status_file in (Path("/run/openvpn-server/status-server-tcp.log"), Path("/run/openvpn-server/status-server-udp.log")):
             try:
-                for line in status_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                status_lines = status_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                ovpn_measured = True
+                for line in status_lines:
                     fields = line.split(",")
                     if len(fields) > 1 and fields[0] == "CLIENT_LIST" and fields[1] in cn_users:
                         ovpn_counts[cn_users[fields[1]]] += 1
@@ -281,20 +290,49 @@ def _all_accounts() -> list[dict]:
                 pass
     except (ImportError, OSError, ValueError, subprocess.SubprocessError):
         ovpn_counts = {}
-    connections: dict[str, int | None] = {}
+    connections: dict[tuple[str, str], int] = {}
+    measured_connections: set[str] = set()
     try:
         for proto in ("ssh", "vless", "vmess", "trojan", "shadowsocks"):
             try:
-                connections.update(services.active_connections(proto))
+                active = services.active_connections(proto)
+                connections.update({(proto, user): count for user, count in active.items()})
+                measured_connections.add(proto)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError):
                 pass
     except (OSError, RuntimeError, ValueError):
         pass
     for record in records:
         proto, user = record["protocol"], record["username"]
-        record["connections"] = ovpn_counts.get(user, 0) if proto == "openvpn" else (wg_counts.get(user, 0) if proto == "wireguard" else connections.get(user))
+        record["connections"] = (ovpn_counts.get(user, 0) if proto == "openvpn" and ovpn_measured else
+                                  wg_counts.get(user, 0) if proto == "wireguard" and wg_measured else
+                                  connections.get((proto, user), 0) if proto in measured_connections else None)
         record.pop("_source", None)
+    _attach_last_seen(records)
     return sorted(records, key=lambda x: (x["protocol"], x["username"].casefold()))
+
+
+def _attach_last_seen(records: list[dict]) -> None:
+    """Persist the latest observed live session for account list and detail views."""
+    global _last_seen_cache
+    with _last_seen_lock:
+        if _last_seen_cache is None:
+            stored = _read_json(LAST_SEEN_PATH, {})
+            _last_seen_cache = stored if isinstance(stored, dict) else {}
+        changed = False
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for item in records:
+            key = f"{item['protocol']}:{item['username']}"
+            count = item.get("connections")
+            if isinstance(count, int) and count > 0 and _last_seen_cache.get(key) != now:
+                _last_seen_cache[key] = now
+                changed = True
+            item["last_seen"] = _last_seen_cache.get(key)
+        if changed:
+            try:
+                _atomic_json(LAST_SEEN_PATH, _last_seen_cache)
+            except OSError:
+                pass
 
 
 def _external_record(username: str, protocol: str, item: dict, source: str) -> dict:
@@ -448,6 +486,12 @@ def _account_detail(protocol: str, username: str) -> dict:
     services, _ = _modules()
     if protocol not in PROTOCOLS or not NAME_RE.fullmatch(username):
         raise ValueError("الحساب غير صالح")
+    summary = next((item for item in _all_accounts()
+                    if item["protocol"] == protocol and item["username"] == username), None)
+    if summary is None:
+        raise ValueError("الحساب غير موجود")
+    summary = {key: summary.get(key) for key in
+               ("status", "connections", "days_remaining", "expires_at", "last_seen", "trial", "max_ips")}
     if protocol in {"ssh", "udp", "vless", "vmess", "trojan", "shadowsocks", "openvpn"}:
         record = services.account_details(protocol, username)
         safe = {k: v for k, v in record.items() if k not in {"profile_dir", "cert_cn"}}
@@ -463,7 +507,7 @@ def _account_detail(protocol: str, username: str) -> dict:
             safe["links"] = services.xray_account_fields(protocol, username, record, services.state().get("domain", ""))
         elif protocol == "openvpn":
             safe["profiles"] = _openvpn_profiles(username, record)
-        return {"protocol": protocol, "username": username, "details": safe}
+        return {"protocol": protocol, "username": username, "summary": summary, "details": safe}
     if protocol == "wireguard":
         import wireguard_manager
         peers = wireguard_manager.list_peers()
@@ -474,14 +518,14 @@ def _account_detail(protocol: str, username: str) -> dict:
         profile_path = Path(str(record.get("profile", "")))
         if profile_path.is_file():
             details["client_profile"] = profile_path.read_text(encoding="utf-8")
-        return {"protocol": protocol, "username": username, "details": details}
+        return {"protocol": protocol, "username": username, "summary": summary, "details": details}
     import dnstt_manager
     record = dnstt_manager.account_details(username)
     profile = Path(record.get("key_dir", "")) / "client" / "client.txt"
     safe = {k: v for k, v in record.items() if k not in {"key_dir", "service_user"}}
     if profile.is_file():
         safe["client_profile"] = profile.read_text(encoding="utf-8")
-    return {"protocol": protocol, "username": username, "details": safe}
+    return {"protocol": protocol, "username": username, "summary": summary, "details": safe}
 
 
 def _openvpn_profiles(username: str, record: dict) -> dict:
