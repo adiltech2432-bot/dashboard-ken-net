@@ -214,10 +214,12 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 .login-card .secure-note{margin-top:16px!important;padding:9px 12px!important;border:1px solid #cbead5!important;border-radius:10px!important;font-size:11px!important;font-weight:600!important}
 
 .resources-panel{display:flex!important;flex-direction:column!important;min-height:0!important}
-.resources-panel .resource-overview{flex:1 1 auto;align-content:center;min-height:145px}
-.resources-panel .server-network{margin-top:auto!important;padding-top:12px!important;border-top:1px solid #eee9f5!important}
+.resources-panel .resource-overview{flex:0 0 auto;align-content:start;min-height:0;padding-top:18px!important;padding-bottom:12px!important}
+.resources-panel .server-network{margin-top:8px!important;padding-top:12px!important;border-top:1px solid #eee9f5!important}
 .service-panel{display:flex!important;flex-direction:column!important;min-height:205px!important}
-.service-panel .service-list{flex:1 1 auto;align-content:center}
+.service-panel .service-list{flex:0 0 auto;align-content:start;margin-top:10px!important}
+.activity-panel .timeline{max-height:300px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbb7e2 transparent}
+.activity-panel .event-item{min-height:43px}
 
 .modal-info,.modal-info:nth-child(even){margin:0 0 7px!important;padding:10px 12px!important;border:1px solid #eee8f5!important;border-radius:10px!important;background:#fcfaff!important;color:#332342!important;font-size:12px!important;line-height:1.55!important}
 .modal-info span{color:#71627f!important;font-weight:600!important}
