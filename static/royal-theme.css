@@ -193,3 +193,44 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
   .page-title-row h1{font-size:21px!important}.account-toolbar{padding:13px!important}.account-card-grid{padding:10px!important}.account-card{padding:12px!important}.creation-grid,.creation-aside,.settings-grid{grid-template-columns:1fr!important}.create-panel{padding:13px!important}.account-detail-summary{grid-template-columns:1fr 1fr!important}.modal-info{grid-template-columns:90px 1fr!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Finish pass: login clarity, balanced overview cards, and readable account details. */
+.login-card{padding:30px!important;border-radius:24px!important}
+.login-brand{width:152px!important;height:166px!important;margin:0 auto 10px!important;padding:4px!important;overflow:hidden;border:1px solid #d9c9f3!important;border-radius:23px!important;background:radial-gradient(ellipse at 50% 30%,#1b2a50 0%,#0b1430 68%,#080d1f 100%)!important;box-shadow:0 12px 28px #4d24741f,inset 0 1px #ffffff2b!important}
+.login-brand img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:18px!important;filter:none!important}
+.login-card .eyebrow{color:#6c32c5!important;font-size:11px!important;font-weight:800!important;letter-spacing:.35px!important}
+.login-card h1{margin:5px 0 4px!important;font-size:23px!important}
+.login-card>.muted{color:#746681!important;font-size:12px!important}
+.login-card form{margin-top:19px!important}
+.login-card label{color:#4e3d5e!important;font-size:12px!important;font-weight:700!important}
+.login-card input{color:#f5efff!important;border-color:#6030ad!important;background:#15102b!important}
+.login-card input::placeholder{color:#b6a9cc!important}
+.login-card input:focus{border-color:#7d45e4!important;box-shadow:0 0 0 3px #7d45e426!important}
+.login-card .button-primary{background:linear-gradient(105deg,#7b32df,#4c20b6)!important;border-color:#8e55e8!important;box-shadow:0 7px 18px #5b24bd32!important}
+.login-card .form-error:empty{display:none!important}
+.login-card .form-error:not(:empty){margin:8px 0 0!important;color:#b4234e!important;font-size:12px!important}
+.login-card .secure-note{margin-top:16px!important;padding:9px 12px!important;border:1px solid #cbead5!important;border-radius:10px!important;font-size:11px!important;font-weight:600!important}
+
+.resources-panel{display:flex!important;flex-direction:column!important;min-height:0!important}
+.resources-panel .resource-overview{flex:1 1 auto;align-content:center;min-height:145px}
+.resources-panel .server-network{margin-top:auto!important;padding-top:12px!important;border-top:1px solid #eee9f5!important}
+.service-panel{display:flex!important;flex-direction:column!important;min-height:205px!important}
+.service-panel .service-list{flex:1 1 auto;align-content:center}
+
+.modal-info,.modal-info:nth-child(even){margin:0 0 7px!important;padding:10px 12px!important;border:1px solid #eee8f5!important;border-radius:10px!important;background:#fcfaff!important;color:#332342!important;font-size:12px!important;line-height:1.55!important}
+.modal-info span{color:#71627f!important;font-weight:600!important}
+.modal-info b{color:#332342!important;font-weight:650!important}
+.secret-block{border-color:#e8def2!important;border-radius:12px!important;background:#faf7fd!important}
+.secret-block label{color:#7046a2!important;font-size:11px!important;font-weight:700!important}
+.secret-row code{color:#39234f!important;font-size:11px!important}
+.secret-row button{border-color:#d9c9ef!important;border-radius:8px!important;background:#f0e8fb!important;color:#54268e!important;font-size:10px!important;font-weight:700!important}
+.secret-row button:hover{border-color:#a984d5!important;background:#e8dcf7!important}
+
+@media(max-width:580px){
+  .login-card{width:min(420px,100%)!important;padding:24px 20px!important}
+  .login-brand{width:132px!important;height:144px!important;margin-bottom:8px!important}
+  .login-card h1{font-size:21px!important}
+  .login-card form{margin-top:16px!important}
+  .login-card .secure-note{margin-top:13px!important}
+  .modal-info,.modal-info:nth-child(even){grid-template-columns:96px minmax(0,1fr)!important;padding:9px 10px!important;font-size:11px!important}
+}
