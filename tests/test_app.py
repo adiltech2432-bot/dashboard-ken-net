@@ -153,14 +153,20 @@ class DashboardSecurityTests(unittest.TestCase):
         response = self.request("/")
         self.assertEqual(response.status, 200)
         self.assertIn('dir="rtl"', response.read().decode())
+        theme = self.request("/royal-theme.css")
+        self.assertEqual(theme.status, 200)
+        self.assertIn("KEN-NET Royal Model 3", theme.read().decode())
 
     def test_openvpn_creation_uses_its_manager(self):
         record = {"protocol": "openvpn", "cert_cn": "vpn-test", "profile_dir": str(Path(self.temp.name)),
                   "expires_at": "2026-12-31", "trial": False}
-        manager = types.SimpleNamespace(add_account=lambda username, days, trial=False: record, PROFILES={})
+        manager = types.SimpleNamespace(add_account=lambda username, days, trial=False, trial_minutes=None: record,
+                                        connected_sessions=lambda: [], PROFILES={})
         services = types.SimpleNamespace(
-            state=lambda: {"domain": "example.test"},
+            state=lambda: {"domain": "example.test", "accounts": {"vpn_test": record}},
+            active_connections=lambda protocol: {},
             account_details=lambda protocol, username: {"username": username, **record},
+            expiry_reached=lambda value: False,
         )
         with patch.dict(sys.modules, {"openvpn_manager": manager}), patch.object(app, "_modules", return_value=(services, object())):
             created = app._create_account({"protocol": "openvpn", "username": "vpn_test", "days": 30})
