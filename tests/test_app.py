@@ -172,6 +172,19 @@ class DashboardSecurityTests(unittest.TestCase):
         markup_ids = set(re.findall(r'\bid="([^"]+)"', html))
         referenced_ids = set(re.findall(r"\$\('#([A-Za-z0-9_-]+)'\)", overview))
         self.assertEqual(referenced_ids - markup_ids, set(), "Overview JavaScript refers to elements missing from index.html")
+
+    def test_live_metrics_endpoint_requires_auth_and_returns_current_snapshot(self):
+        with patch.object(app, "_live_metrics", return_value={"system": {"rx_rate": 128.0, "tx_rate": 64.0}}):
+            try:
+                self.request("/api/live")
+            except HTTPError as exc:
+                self.assertEqual(exc.code, 401)
+            else:
+                self.fail("live metrics must require an authenticated session")
+            self.login()
+            result = json.loads(self.request("/api/live").read())
+        self.assertEqual(result["system"]["rx_rate"], 128.0)
+        self.assertEqual(result["system"]["tx_rate"], 64.0)
     def test_openvpn_creation_uses_its_manager(self):
         record = {"protocol": "openvpn", "cert_cn": "vpn-test", "profile_dir": str(Path(self.temp.name)),
                   "expires_at": "2026-12-31", "trial": False}

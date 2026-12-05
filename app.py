@@ -143,9 +143,27 @@ def _proc_cpu() -> tuple[int, int]:
 
 def _network_bytes() -> tuple[int, int]:
     rx = tx = 0
+    # Prefer the interface carrying the default IPv4 route. Summing every
+    # non-loopback interface can double-count packets on bridge/veth devices.
+    default_interfaces: set[str] = set()
+    try:
+        routes = Path("/proc/net/route").read_text(encoding="ascii").splitlines()[1:]
+        candidates = []
+        for route in routes:
+            fields = route.split()
+            if len(fields) >= 8 and fields[1] == "00000000":
+                flags = int(fields[3], 16)
+                if flags & 1:
+                    candidates.append((int(fields[6]), fields[0]))
+        if candidates:
+            best_metric = min(metric for metric, _ in candidates)
+            default_interfaces = {iface for metric, iface in candidates if metric == best_metric}
+    except (OSError, ValueError, IndexError):
+        pass
     for line in Path("/proc/net/dev").read_text(encoding="ascii").splitlines()[2:]:
         iface, counters = line.split(":", 1)
-        if iface.strip() == "lo":
+        iface = iface.strip()
+        if iface == "lo" or (default_interfaces and iface not in default_interfaces):
             continue
         numbers = [int(x) for x in counters.split()]
         if len(numbers) >= 9:
@@ -382,6 +400,17 @@ def _overview(force: bool = False) -> dict:
     with _cache_lock:
         _overview_cache = (time.monotonic(), payload)
     return payload
+
+
+def _live_metrics() -> dict:
+    """Return lightweight live counters without loading account/service state."""
+    sample = _sample_metrics()
+    uptime_seconds = 0
+    try:
+        uptime_seconds = int(float(Path("/proc/uptime").read_text(encoding="ascii").split()[0]))
+    except (OSError, ValueError, IndexError):
+        pass
+    return {"system": _system_info({}, sample, "", uptime_seconds)}
 
 
 def _installed_version() -> str:
@@ -845,6 +874,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self._send({"authenticated": True, "csrf": session["csrf"]})
                 elif path == "/api/overview":
                     self._send(_overview(force=True))
+                elif path == "/api/live":
+                    self._send(_live_metrics())
                 elif path == "/api/accounts":
                     params = parse_qs(urlparse(self.path).query)
                     proto = params.get("protocol", [""])[0]

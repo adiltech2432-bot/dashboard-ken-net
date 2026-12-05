@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f5f2ff">
   <title>K E N - N E T | إدارة الخادم</title>
   <link rel="icon" href="/dashboard/ken-net-symbol.png?v=20261203-7" type="image/png">
-  <link rel="stylesheet" href="/dashboard/styles.css?v=20261204-2">
-  <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261205-1">
+  <link rel="stylesheet" href="/dashboard/styles.css?v=20261205-3">
+  <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261205-26">
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261205-2">
-  <script src="/dashboard/app.js?v=20261205-1" defer></script>
+  <script src="/dashboard/app.js?v=20261205-10" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -49,7 +49,7 @@
         <button type="button" data-go="create">＋ إنشاء حساب</button>
       </article>
       <div class="sidebar-bottom">
-        <div class="side-health"><span class="pulse"></span><div><strong>مراقبة الخادم</strong><small>التحديث كل 60 ثانية</small></div></div>
+        <div class="side-health"><span class="pulse"></span><div><strong>مراقبة الخادم</strong><small>القياس المباشر كل ثانية</small></div></div>
         <div class="side-version">KEN-NET <b id="side-version">—</b><br><span>الإدارة الآمنة • v1</span></div>
         <button class="logout-button" id="logout-button">↪ تسجيل الخروج</button>
       </div>
@@ -81,39 +81,52 @@
             <button class="hero-create" type="button" data-go="create" aria-label="إنشاء حساب جديد" title="إنشاء حساب جديد"></button>
           </article>
         </div>
+        <article class="panel service-panel service-overview-panel">
+          <div class="panel-heading"><div><p class="eyebrow">مكونات KEN-NET</p><h2>حالة الخدمات</h2></div><button class="text-button" data-go="settings">إدارة الخدمات <span>←</span></button></div>
+          <div class="service-list" id="service-list"></div>
+        </article>
         <div class="metric-grid" id="metric-grid" aria-live="polite">
-          <a class="metric-card cyan" href="#accounts" aria-label="عرض جميع الحسابات"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 0 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عرض وإدارة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
-          <a class="metric-card green" href="#accounts?status=online" aria-label="عرض الحسابات المتصلة"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصلة الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">عرض الحسابات المتصلة</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
-          <a class="metric-card amber" href="#accounts?status=expiring" aria-label="عرض الحسابات القريبة من الانتهاء"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">مراجعة مدد الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
-          <a class="metric-card rose" href="#accounts?status=expired" aria-label="عرض الحسابات المنتهية"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot">مراجعة الحسابات المنتهية</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">↗</span></a>
+          <a class="metric-card cyan" href="#accounts" aria-label="عرض جميع الحسابات"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 0 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عرض وإدارة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
+          <a class="metric-card green" href="#accounts?status=online" aria-label="عرض الحسابات المتصلة"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصل الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">عرض الحسابات المتصلة</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
+          <a class="metric-card amber" href="#accounts?status=expiring" aria-label="عرض الحسابات القريبة من الانتهاء"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">مراجعة مدة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
+          <a class="metric-card rose" href="#accounts?status=expired" aria-label="عرض الحسابات المنتهية"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot" id="metric-expired-foot">ليست هناك حسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">×</span></a>
         </div>
 
         <div class="dashboard-grid">
+          <div class="dashboard-column primary-column">
           <article class="panel traffic-panel">
             <div class="panel-heading"><div><p class="eyebrow">حركة الشبكة</p><h2>استهلاك البيانات</h2></div><div class="range-switch" role="group" aria-label="الفترة الزمنية"><button data-range="24h" class="selected">24 ساعة</button><button data-range="7d">7 أيام</button><button data-range="30d">30 يومًا</button></div></div>
+            <div class="traffic-live" aria-label="سرعة الشبكة الحالية">
+              <div class="traffic-live-meter download"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 19h14"/></svg></span><span class="traffic-live-copy"><small>سرعة التنزيل الآن</small><b id="traffic-down-rate">—</b></span><i class="traffic-live-dot"></i></div>
+              <div class="traffic-live-meter upload"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V9m5 5-5-5-5 5m-2-9h14"/></svg></span><span class="traffic-live-copy"><small>سرعة الرفع الآن</small><b id="traffic-up-rate">—</b></span><i class="traffic-live-dot"></i></div>
+              <span class="traffic-updated"><i></i> مباشر · <span id="traffic-updated-at">—</span></span>
+            </div>
             <div class="chart-legend"><span><i class="legend-dot down"></i> تنزيل</span><span><i class="legend-dot up"></i> رفع</span><small id="traffic-period">يتم جمع البيانات من وقت تثبيت اللوحة</small></div>
             <div class="chart-wrap"><svg id="traffic-chart" viewBox="0 0 760 250" role="img" aria-label="رسم استهلاك البيانات للشبكة"></svg></div>
             <div class="traffic-totals"><div><small>إجمالي التنزيل</small><b id="traffic-down">—</b></div><div><small>إجمالي الرفع</small><b id="traffic-up">—</b></div><div><small>مدة الاحتفاظ</small><b>30 يومًا</b></div></div>
-          </article>
-          <article class="panel resources-panel">
-            <div class="panel-heading"><div><p class="eyebrow">الحالة اللحظية</p><h2>موارد الخادم</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
-            <div class="resource-overview"><div class="resource-ring cpu-ring" id="cpu-ring"><div><b id="cpu-value">—</b><small>المعالج</small></div></div><div class="resource-ring ram-ring" id="ram-ring"><div><b id="ram-value">—</b><small>الذاكرة</small></div></div><div class="resource-ring disk-ring" id="disk-ring"><div><b id="disk-value">—</b><small>القرص</small></div></div></div>
-            <div class="resource-line"><div><span>مساحة القرص</span><b id="disk-label">—</b></div><div class="progress-track"><i id="disk-progress"></i></div></div>
-            <div class="server-mini"><span><i class="server-square"></i><span id="server-os">—</span></span><span id="server-uptime">—</span></div>
-            <div class="server-network"><span>↓ <b id="server-down">—</b></span><span>↑ <b id="server-up">—</b></span></div>
-          </article>
-          <article class="panel service-panel">
-            <div class="panel-heading"><div><p class="eyebrow">مكونات KEN-NET</p><h2>حالة الخدمات</h2></div><button class="text-button" data-go="settings">عرض الكل <span>←</span></button></div>
-            <div class="service-list" id="service-list"></div>
           </article>
           <article class="panel activity-panel">
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
             <div class="timeline" id="recent-events"></div>
           </article>
+          </div>
+          <div class="dashboard-column secondary-column">
+          <article class="panel resources-panel">
+            <div class="panel-heading"><div><p class="eyebrow">الحالة اللحظية</p><h2>موارد الخادم</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
+            <div class="resource-overview">
+              <div class="resource-meter cpu-meter"><div class="resource-ring cpu-ring" id="cpu-ring"><div><b id="cpu-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4M10 10h4v4h-4z"/></svg><span>المعالج</span></div><small class="resource-detail">استخدام المعالج</small></div>
+              <div class="resource-meter ram-meter"><div class="resource-ring ram-ring" id="ram-ring"><div><b id="ram-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7V4m5 3V4m5 3V4M7 17v3m5-3v3m5-3v3M7 11h2m3 0h2m3 0h2"/></svg><span>الذاكرة</span></div><small class="resource-detail" id="ram-label">—</small></div>
+              <div class="resource-meter disk-meter"><div class="resource-ring disk-ring" id="disk-ring"><div><b id="disk-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 8h10m-10 4h6m4 4h.01"/></svg><span>القرص</span></div><small class="resource-detail" id="disk-used-label">—</small></div>
+            </div>
+            <div class="resource-line"><div><span>مساحة القرص</span><b id="disk-label">—</b></div><div class="progress-track"><i id="disk-progress"></i></div></div>
+            <div class="server-mini"><span><i class="server-square"></i><span id="server-os">—</span></span><span id="server-uptime">—</span></div>
+            <div class="server-health"><span class="server-health-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><span><b>حالة الخادم</b><small id="resource-updated-at">قراءة مباشرة من النظام</small></span><i class="server-health-dot"></i></div>
+          </article>
           <article class="panel alerts-panel">
             <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
             <div class="alert-list" id="alerts-list"></div>
           </article>
+          </div>
         </div>
         <footer class="page-footer"><span>KEN-NET • تحكم آمن في الخادم</span><span>آخر تحديث <b id="last-updated">—</b></span></footer>
       </section>
