@@ -41,7 +41,6 @@
     $('#nav-count').textContent=data.cards.total;
     $('#side-version').textContent='v'+data.version;
     $('#top-domain').textContent=data.domain||'النطاق غير مضبوط';
-    $('#hero-domain').textContent=data.domain||'النطاق غير مضبوط';
     $('#hero-host').textContent=data.system?.hostname||'KEN-NET';
     $('#hero-uptime').textContent=data.system?.uptime||'—';
     $('#last-updated').textContent=new Date().toLocaleTimeString('ar-MA',{hour:'2-digit',minute:'2-digit'});

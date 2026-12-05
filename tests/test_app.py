@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.cookiejar
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -163,6 +164,14 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(banner_image.status, 200)
         self.assertTrue(banner_image.headers.get_content_type().startswith("image/png"))
 
+    def test_overview_render_targets_exist_in_dashboard_markup(self):
+        root = Path(__file__).resolve().parents[1] / "static"
+        html = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "app.js").read_text(encoding="utf-8")
+        overview = script.split("async function loadOverview(){", 1)[1].split("function serviceIcon", 1)[0]
+        markup_ids = set(re.findall(r'\bid="([^"]+)"', html))
+        referenced_ids = set(re.findall(r"\$\('#([A-Za-z0-9_-]+)'\)", overview))
+        self.assertEqual(referenced_ids - markup_ids, set(), "Overview JavaScript refers to elements missing from index.html")
     def test_openvpn_creation_uses_its_manager(self):
         record = {"protocol": "openvpn", "cert_cn": "vpn-test", "profile_dir": str(Path(self.temp.name)),
                   "expires_at": "2026-12-31", "trial": False}
