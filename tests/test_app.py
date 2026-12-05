@@ -156,6 +156,12 @@ class DashboardSecurityTests(unittest.TestCase):
         theme = self.request("/royal-theme.css")
         self.assertEqual(theme.status, 200)
         self.assertIn("KEN-NET Royal Model 3", theme.read().decode())
+        banner_css = self.request("/welcome-banner-depth.css")
+        self.assertEqual(banner_css.status, 200)
+        self.assertIn("aspect-ratio:3.6484/1", banner_css.read().decode())
+        banner_image = self.request("/welcome-banner-reference.png")
+        self.assertEqual(banner_image.status, 200)
+        self.assertTrue(banner_image.headers.get_content_type().startswith("image/png"))
 
     def test_openvpn_creation_uses_its_manager(self):
         record = {"protocol": "openvpn", "cert_cn": "vpn-test", "profile_dir": str(Path(self.temp.name)),

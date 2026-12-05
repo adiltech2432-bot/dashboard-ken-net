@@ -71,6 +71,8 @@ install -o root -g root -m 0644 "${SOURCE}/static/index.html" "${DEST}/static/in
 install -o root -g root -m 0644 "${SOURCE}/static/app.js" "${DEST}/static/app.js"
 install -o root -g root -m 0644 "${SOURCE}/static/styles.css" "${DEST}/static/styles.css"
 install -o root -g root -m 0644 "${SOURCE}/static/royal-theme.css" "${DEST}/static/royal-theme.css"
+install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-depth.css" "${DEST}/static/welcome-banner-depth.css"
+install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-reference.png" "${DEST}/static/welcome-banner-reference.png"
 install -o root -g root -m 0644 "${SOURCE}/static/logo.svg" "${DEST}/static/logo.svg"
 install -o root -g root -m 0644 "${SOURCE}/static/ken-net-logo.png" "${DEST}/static/ken-net-logo.png"
 install -o root -g root -m 0644 "${SOURCE}/static/ken-net-symbol.png" "${DEST}/static/ken-net-symbol.png"
