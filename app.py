@@ -1007,20 +1007,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         active.append(unit)
                 if not active:
                     _audit("إعادة تشغيل الخدمات المدارة", result="no-active-services")
-                    self._send({"ok": True, "scheduled": [], "scheduled_in_seconds": 0})
+                    self._send({"ok": True, "job_id": None, "scheduled": [], "scheduled_in_seconds": 0})
                     return
-                # Some managed services include HAProxy/Nginx, which carry this
-                # very HTTP response. Restarting them inline drops the browser
-                # connection and appears as "Failed to fetch" even when the
-                # restart succeeds. Schedule the allowlisted units after the
-                # response has had time to reach the browser.
-                subprocess.run(["systemd-run", f"--unit=kennet-dashboard-services-restart-{secrets.token_hex(4)}",
-                                "--collect", "--on-active=5s", "/usr/bin/systemctl", "restart", *active],
-                               check=True, timeout=15, capture_output=True, text=True)
-                _audit("جدولة إعادة تشغيل الخدمات المدارة", username=", ".join(active[:8]),
-                       result="scheduled")
+                job_id = secrets.token_urlsafe(18)
+                job = {"job_id": job_id, "status": "scheduled", "scheduled": active,
+                       "restarted": [], "failures": [],
+                       "started_at": dt.datetime.now(dt.timezone.utc).isoformat()}
+                with _settings_jobs_lock:
+                    _settings_jobs[job_id] = job
+                    for old_id, old_job in list(_settings_jobs.items()):
+                        if old_id != job_id and old_job.get("status") not in {"scheduled", "running"}:
+                            _settings_jobs.pop(old_id, None)
+                threading.Thread(target=_run_managed_restart_job, args=(job_id, active), daemon=True,
+                                 name="kennet-managed-services-restart").start()
+                _audit("جدولة إعادة تشغيل الخدمات المدارة", username=", ".join(active[:8]), result="scheduled")
                 _invalidate()
-                self._send({"ok": True, "scheduled": active, "scheduled_in_seconds": 5})
+                self._send({"ok": True, "job_id": job_id, "scheduled": active, "scheduled_in_seconds": 5})
             elif path == "/api/settings/daily-reboot":
                 enabled = body.get("enabled")
                 if not isinstance(enabled, bool):
@@ -1204,6 +1206,37 @@ def _run_domain_job(job_id: str, domain: str) -> None:
         result = {"job_id": job_id, "status": "failed", "domain": domain, "error": str(exc)[:500]}
     with _settings_jobs_lock:
         _settings_jobs[job_id] = result
+
+
+def _run_managed_restart_job(job_id: str, units: list[str]) -> None:
+    time.sleep(5)
+    with _settings_jobs_lock:
+        current = dict(_settings_jobs.get(job_id, {}))
+        current["status"] = "running"
+        _settings_jobs[job_id] = current
+    restarted: list[str] = []
+    failures: list[dict[str, str]] = []
+    for unit in units:
+        try:
+            subprocess.run(["systemctl", "restart", unit], check=True, timeout=45,
+                           capture_output=True, text=True)
+            restarted.append(unit)
+        except subprocess.CalledProcessError as exc:
+            failures.append({"unit": unit, "error": (exc.stderr or exc.stdout or str(exc)).strip()[:300]})
+        except (OSError, subprocess.SubprocessError) as exc:
+            failures.append({"unit": unit, "error": str(exc)[:300]})
+        with _settings_jobs_lock:
+            current = dict(_settings_jobs.get(job_id, {}))
+            current.update({"status": "running", "restarted": list(restarted), "failures": list(failures)})
+            _settings_jobs[job_id] = current
+    status = "partial" if failures else "complete"
+    _audit("إعادة تشغيل الخدمات المدارة", username=", ".join(restarted[:8]),
+           result="partial" if failures else "success")
+    with _settings_jobs_lock:
+        current = dict(_settings_jobs.get(job_id, {}))
+        current.update({"status": status, "restarted": restarted, "failures": failures,
+                        "completed_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+        _settings_jobs[job_id] = current
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:

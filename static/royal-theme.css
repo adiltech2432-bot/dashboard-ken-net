@@ -478,3 +478,14 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 #metric-grid .metric-glow{display:none!important}
 @container overview (max-width:970px){#metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:520px){#metric-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}#metric-grid .metric-card{grid-template-columns:58px minmax(0,1fr);grid-template-rows:22px 40px 1px 22px;min-height:132px!important;padding:10px 12px 10px 42px!important;border-radius:19px!important}#metric-grid .metric-card:before{width:40%!important;border-radius:inherit}#metric-grid .metric-card:after{left:29px;width:22px}#metric-grid .metric-icon{width:58px!important;height:58px!important;border-width:3px}#metric-grid .metric-icon svg{width:29px;height:29px}#metric-grid .metric-head{font-size:14px!important}#metric-grid .metric-value{font-size:32px!important}#metric-grid .metric-foot{font-size:11px!important;padding-right:27px}#metric-grid .metric-arrow{right:12px;bottom:12px!important;width:20px;height:20px;font-size:17px!important}}
+.restart-result-summary{margin:0 0 12px;color:#59446d;font-weight:800}
+.restart-result-list{display:grid;gap:8px;max-height:min(55vh,480px);overflow:auto}
+.restart-result-row{display:flex;align-items:flex-start;gap:11px;padding:11px 13px;border:1px solid #dceee5;border-radius:13px;background:linear-gradient(135deg,#f4fff9,#ebfaf2);color:#174f38}
+.restart-result-row.failure{border-color:#f4d5df;background:linear-gradient(135deg,#fff8fa,#fff0f4);color:#842b48}
+.restart-result-mark{display:grid;flex:0 0 25px;height:25px;place-items:center;border-radius:50%;background:#d9f8e8;color:#087b48;font-weight:900}
+.restart-result-row.failure .restart-result-mark{background:#ffe1e9;color:#c02b54}
+.restart-result-row b,.restart-result-row small{display:block}
+.restart-result-row b{font-size:14px}
+.restart-result-row small{margin-top:3px;color:#68726e;font-size:11px;overflow-wrap:anywhere}
+.restart-result-row.failure small{color:#8c5363}
+.restart-result-empty{margin:0;padding:16px;border-radius:12px;background:#f7f4fa;color:#786b82;text-align:center}

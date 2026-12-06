@@ -56,6 +56,7 @@ class DashboardSecurityTests(unittest.TestCase):
         app.COOKIE_SECURE = False
         app._sessions.clear()
         app._login_attempts.clear()
+        app._settings_jobs.clear()
         app.configure_password("test-password-for-dashboard", config_path=self.config)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), PrefixedHandler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -184,6 +185,9 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn('id="settings-actions"', html)
         self.assertIn('id="server-details"', html)
         self.assertIn('id="settings-services"', html)
+        self.assertIn("watchRestartJob(result.job_id)", script)
+        self.assertIn("أُعيد تشغيلها وتعمل", script)
+        self.assertIn("restart-result-row.failure", (Path(app.STATIC) / "royal-theme.css").read_text(encoding="utf-8"))
 
     def test_daily_reboot_rejects_invalid_time_with_authenticated_csrf(self):
         csrf = self.login()
@@ -212,17 +216,18 @@ class DashboardSecurityTests(unittest.TestCase):
         from types import SimpleNamespace
 
         csrf = self.login()
+        worker_started = threading.Event()
         with patch.object(settings_manager, "RESTART_UNITS", ("haproxy.service", "nginx.service")), \
-             patch.object(app.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+             patch.object(app.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+             patch.object(app, "_run_managed_restart_job", side_effect=lambda *_: worker_started.set()) as worker:
             response = self.request("/api/services/restart-managed", method="POST",
                                     body={"confirm": True}, csrf=csrf)
         result = json.loads(response.read())
         self.assertEqual(result["scheduled"], ["haproxy.service", "nginx.service"])
         self.assertEqual(result["scheduled_in_seconds"], 5)
-        scheduled_call = run.call_args_list[-1]
-        self.assertEqual(scheduled_call.args[0][0], "systemd-run")
-        self.assertIn("--on-active=5s", scheduled_call.args[0])
-        self.assertEqual(scheduled_call.args[0][-3:], ["restart", "haproxy.service", "nginx.service"])
+        self.assertTrue(result["job_id"])
+        self.assertTrue(worker_started.wait(2))
+        worker.assert_called_once_with(result["job_id"], ["haproxy.service", "nginx.service"])
 
     def test_managed_service_restart_skips_when_none_are_active(self):
         import settings_manager
@@ -235,6 +240,23 @@ class DashboardSecurityTests(unittest.TestCase):
                                     body={"confirm": True}, csrf=csrf)
         self.assertEqual(json.loads(response.read())["scheduled"], [])
         self.assertEqual(run.call_count, 1)
+
+    def test_managed_restart_job_reports_successful_and_failed_services(self):
+        from subprocess import CalledProcessError
+        from types import SimpleNamespace
+
+        app._settings_jobs["test-restart-job"] = {"job_id": "test-restart-job", "status": "scheduled",
+                                                   "scheduled": ["nginx.service", "xray.service"]}
+        with patch.object(app.time, "sleep"), \
+             patch.object(app.subprocess, "run", side_effect=[
+                 SimpleNamespace(returncode=0),
+                 CalledProcessError(1, ["systemctl", "restart", "xray.service"], stderr="unit failed"),
+             ]), patch.object(app, "_audit"):
+            app._run_managed_restart_job("test-restart-job", ["nginx.service", "xray.service"])
+        job = app._settings_jobs["test-restart-job"]
+        self.assertEqual(job["status"], "partial")
+        self.assertEqual(job["restarted"], ["nginx.service"])
+        self.assertEqual(job["failures"], [{"unit": "xray.service", "error": "unit failed"}])
 
     def test_daily_reboot_schedule_writes_server_timezone_and_can_be_disabled(self):
         import settings_manager
