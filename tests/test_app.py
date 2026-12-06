@@ -207,6 +207,35 @@ class DashboardSecurityTests(unittest.TestCase):
                 self.fail("server reboot must require confirmation")
         run.assert_not_called()
 
+    def test_managed_service_restart_is_scheduled_after_http_response(self):
+        import settings_manager
+        from types import SimpleNamespace
+
+        csrf = self.login()
+        with patch.object(settings_manager, "RESTART_UNITS", ("haproxy.service", "nginx.service")), \
+             patch.object(app.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            response = self.request("/api/services/restart-managed", method="POST",
+                                    body={"confirm": True}, csrf=csrf)
+        result = json.loads(response.read())
+        self.assertEqual(result["scheduled"], ["haproxy.service", "nginx.service"])
+        self.assertEqual(result["scheduled_in_seconds"], 5)
+        scheduled_call = run.call_args_list[-1]
+        self.assertEqual(scheduled_call.args[0][0], "systemd-run")
+        self.assertIn("--on-active=5s", scheduled_call.args[0])
+        self.assertEqual(scheduled_call.args[0][-3:], ["restart", "haproxy.service", "nginx.service"])
+
+    def test_managed_service_restart_skips_when_none_are_active(self):
+        import settings_manager
+        from types import SimpleNamespace
+
+        csrf = self.login()
+        with patch.object(settings_manager, "RESTART_UNITS", ("stopped.service",)), \
+             patch.object(app.subprocess, "run", return_value=SimpleNamespace(returncode=3)) as run:
+            response = self.request("/api/services/restart-managed", method="POST",
+                                    body={"confirm": True}, csrf=csrf)
+        self.assertEqual(json.loads(response.read())["scheduled"], [])
+        self.assertEqual(run.call_count, 1)
+
     def test_daily_reboot_schedule_writes_server_timezone_and_can_be_disabled(self):
         import settings_manager
         timer_path = Path(self.temp.name) / "kennet-auto-reboot.timer"

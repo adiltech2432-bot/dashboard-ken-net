@@ -1005,18 +1005,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                             capture_output=True, check=False, timeout=5)
                     if result.returncode == 0:
                         active.append(unit)
-                restarted, failures = [], []
-                for unit in active:
-                    try:
-                        subprocess.run(["systemctl", "restart", unit], check=True, timeout=45,
-                                       capture_output=True, text=True)
-                        restarted.append(unit)
-                    except (OSError, subprocess.SubprocessError) as exc:
-                        failures.append({"unit": unit, "error": str(exc)[:300]})
-                _audit("إعادة تشغيل الخدمات المدارة", username=", ".join(restarted[:8]),
-                       result="success" if not failures else "partial")
+                if not active:
+                    _audit("إعادة تشغيل الخدمات المدارة", result="no-active-services")
+                    self._send({"ok": True, "scheduled": [], "scheduled_in_seconds": 0})
+                    return
+                # Some managed services include HAProxy/Nginx, which carry this
+                # very HTTP response. Restarting them inline drops the browser
+                # connection and appears as "Failed to fetch" even when the
+                # restart succeeds. Schedule the allowlisted units after the
+                # response has had time to reach the browser.
+                subprocess.run(["systemd-run", f"--unit=kennet-dashboard-services-restart-{secrets.token_hex(4)}",
+                                "--collect", "--on-active=5s", "/usr/bin/systemctl", "restart", *active],
+                               check=True, timeout=15, capture_output=True, text=True)
+                _audit("جدولة إعادة تشغيل الخدمات المدارة", username=", ".join(active[:8]),
+                       result="scheduled")
                 _invalidate()
-                self._send({"ok": not failures, "restarted": restarted, "failures": failures})
+                self._send({"ok": True, "scheduled": active, "scheduled_in_seconds": 5})
             elif path == "/api/settings/daily-reboot":
                 enabled = body.get("enabled")
                 if not isinstance(enabled, bool):
