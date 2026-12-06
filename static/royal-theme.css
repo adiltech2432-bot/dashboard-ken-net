@@ -528,3 +528,9 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 .restart-result-row small{margin-top:3px;color:#68726e;font-size:11px;overflow-wrap:anywhere}
 .restart-result-row.failure small{color:#8c5363}
 .restart-result-empty{margin:0;padding:16px;border-radius:12px;background:#f7f4fa;color:#786b82;text-align:center}
+
+/* Keep account details bounded while allowing the generated links to scroll into view. */
+.modal:has(.account-detail-body){display:flex!important;flex-direction:column!important;height:min(90vh,940px)!important;max-height:90vh!important;overflow:hidden!important}
+.modal:has(.account-detail-body)>.modal-header{flex:0 0 auto!important}
+.modal:has(.account-detail-body)>.account-detail-body{display:grid!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
+@media(max-width:700px){.modal:has(.account-detail-body){height:90vh!important;height:90dvh!important;max-height:90vh!important;max-height:90dvh!important}.modal:has(.account-detail-body)>.account-detail-body{-webkit-overflow-scrolling:touch!important}}
