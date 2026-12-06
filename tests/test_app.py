@@ -164,6 +164,53 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(banner_image.status, 200)
         self.assertTrue(banner_image.headers.get_content_type().startswith("image/png"))
 
+    def test_server_settings_page_contains_requested_management_actions(self):
+        html = self.request("/").read().decode()
+        script = Path(app.STATIC / "app.js").read_text(encoding="utf-8")
+        for action in ("reboot", "daily", "domain", "banner", "restart"):
+            self.assertIn(f"['{action}'", script)
+        self.assertIn('id="settings-actions"', html)
+        self.assertIn('id="server-details"', html)
+        self.assertIn('id="settings-services"', html)
+
+    def test_daily_reboot_rejects_invalid_time_with_authenticated_csrf(self):
+        csrf = self.login()
+        try:
+            self.request("/api/settings/daily-reboot", method="POST",
+                         body={"enabled": True, "time": "25:00"}, csrf=csrf)
+        except HTTPError as exc:
+            self.assertEqual(exc.code, 400)
+        else:
+            self.fail("invalid reboot time must be rejected")
+
+    def test_server_reboot_requires_explicit_confirmation(self):
+        csrf = self.login()
+        with patch.object(app.subprocess, "run") as run:
+            try:
+                self.request("/api/server/reboot", method="POST",
+                             body={"confirm": False}, csrf=csrf)
+            except HTTPError as exc:
+                self.assertEqual(exc.code, 400)
+            else:
+                self.fail("server reboot must require confirmation")
+        run.assert_not_called()
+
+    def test_daily_reboot_schedule_writes_server_timezone_and_can_be_disabled(self):
+        import settings_manager
+        timer_path = Path(self.temp.name) / "kennet-auto-reboot.timer"
+        service_path = Path(self.temp.name) / "kennet-auto-reboot.service"
+        with patch.object(settings_manager, "AUTO_REBOOT_TIMER", timer_path), \
+             patch.object(settings_manager, "AUTO_REBOOT_SERVICE", service_path), \
+             patch.object(settings_manager, "_server_timezone", return_value="Africa/Casablanca"), \
+             patch.object(app.subprocess, "run", return_value=app.subprocess.CompletedProcess([], 0, "", "")) as run:
+            app._configure_daily_reboot(True, "03:45")
+            self.assertIn("OnCalendar=*-*-* 03:45:00 Africa/Casablanca", timer_path.read_text(encoding="utf-8"))
+            self.assertIn("ExecStart=/usr/bin/systemctl reboot", service_path.read_text(encoding="utf-8"))
+            app._configure_daily_reboot(False)
+            self.assertFalse(timer_path.exists())
+            self.assertFalse(service_path.exists())
+            self.assertEqual(run.call_count, 4)
+
     def test_overview_render_targets_exist_in_dashboard_markup(self):
         root = Path(__file__).resolve().parents[1] / "static"
         html = (root / "index.html").read_text(encoding="utf-8")

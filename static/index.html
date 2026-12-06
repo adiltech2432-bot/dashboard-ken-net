@@ -7,9 +7,9 @@
   <title>K E N - N E T | إدارة الخادم</title>
   <link rel="icon" href="/dashboard/ken-net-symbol.png?v=20261203-7" type="image/png">
   <link rel="stylesheet" href="/dashboard/styles.css?v=20261205-3">
-  <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261205-26">
+  <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261206-1">
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261206-6">
-  <script src="/dashboard/app.js?v=20261205-10" defer></script>
+  <script src="/dashboard/app.js?v=20261206-1" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -173,9 +173,13 @@
         <div class="creation-aside"><article class="panel info-panel"><span class="info-mark">✳</span><h3>إدارة موحدة</h3><p>الحسابات تُنشأ داخل البروتوكول المختار وتُطبّق عليها الصلاحية التلقائية.</p></article><article class="panel protocol-info"><p class="eyebrow">البروتوكولات المتاحة</p><div id="protocol-info-list"></div></article></div>
       </section>
 
-      <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
-        <div class="page-title-row"><div><p class="eyebrow">البنية التشغيلية</p><h1 id="settings-title">إعدادات الخادم</h1><p class="muted">تفاصيل الخادم وحالة الخدمات وإجراءاتها.</p></div></div>
-        <div class="settings-grid"><article class="panel server-details-panel"><div class="panel-heading"><div><p class="eyebrow">معلومات النظام</p><h2>الخادم</h2></div><span class="live-chip compact"><i></i> متصل</span></div><div class="details-list" id="server-details"></div></article><article class="panel managed-services-panel"><div class="panel-heading"><div><p class="eyebrow">إدارة التشغيل</p><h2>الخدمات المدارة</h2></div></div><div class="settings-service-list" id="settings-services"></div></article></div>
+      <section id="page-settings" class="page settings-page" aria-labelledby="settings-title" hidden>
+        <div class="page-title-row settings-title-row"><div><p class="eyebrow">مركز إدارة الخادم</p><h1 id="settings-title">إعدادات الخادم</h1><p class="muted">إجراءات النظام والنطاق والخدمات من مكان واحد.</p></div><span class="settings-live-badge"><i></i><span>بيانات مباشرة</span></span></div>
+        <div class="settings-action-grid" id="settings-actions" aria-label="إجراءات الخادم"></div>
+        <div class="settings-grid">
+          <article class="panel server-details-panel settings-panel-card"><div class="panel-heading"><div><p class="eyebrow">معلومات النظام</p><h2>ملخص الخادم</h2></div><span class="settings-panel-icon violet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h5M12 16.5h5"/></svg></span></div><div class="details-list" id="server-details"></div></article>
+          <article class="panel managed-services-panel settings-panel-card"><div class="panel-heading"><div><p class="eyebrow">مراقبة وصيانة</p><h2>الخدمات المدارة</h2><small>أعد تشغيل خدمة محددة دون التأثير على بقية الخدمات.</small></div><span class="settings-panel-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></span></div><div class="settings-service-list" id="settings-services"></div></article>
+        </div>
       </section>
 
       <section id="page-events" class="page" aria-labelledby="events-title" hidden>

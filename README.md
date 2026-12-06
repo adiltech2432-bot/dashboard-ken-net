@@ -7,6 +7,7 @@ An independent Arabic-language web interface for managing an installed KEN-NET s
 - Responsive RTL dashboard with account totals, live connections, expiration alerts, server resources, and service health.
 - Download and upload totals for 24-hour, 7-day, and 30-day periods. Samples are collected once per minute and retained for up to 30 days. Historical data before installation is unavailable.
 - Server details and service status, with confirmed restart actions limited to an allowlist.
+- Server settings include confirmed server reboot, a disabled-by-default daily reboot schedule in the VPS timezone, DNS-validated domain/TLS setup, SSH banner editing with `sshd` validation and rollback, restart of active managed services, and per-service restart controls.
 - Create, view, renew, and delete SSH, UDP Custom, Xray (VLESS/VMess/Trojan/Shadowsocks), OpenVPN, WireGuard, and DNSTT accounts.
 - Account connection details and client profiles, available only to an authenticated administrator and excluded from request logs.
 - Local event log for sign-ins and administrative actions.

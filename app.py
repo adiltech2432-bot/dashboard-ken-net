@@ -63,6 +63,8 @@ _cache_lock = threading.Lock()
 _last_seen_lock = threading.RLock()
 _last_seen_cache: dict[str, str] | None = None
 _overview_cache: tuple[float, dict] | None = None
+_settings_jobs: dict[str, dict[str, object]] = {}
+_settings_jobs_lock = threading.RLock()
 
 
 def _modules():
@@ -895,6 +897,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self._send({"events": list(reversed(_read_events()))[:100]})
                 elif path == "/api/settings":
                     self._send(_settings())
+                elif path.startswith("/api/settings/jobs/"):
+                    job_id = unquote(path.rsplit("/", 1)[-1])
+                    with _settings_jobs_lock:
+                        job = _settings_jobs.get(job_id)
+                    if not job:
+                        self._send({"error": "عملية الإعداد غير موجودة"}, HTTPStatus.NOT_FOUND)
+                    else:
+                        self._send(dict(job))
                 else:
                     self._send({"error": "المسار غير موجود"}, HTTPStatus.NOT_FOUND)
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
@@ -977,6 +987,74 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 _audit("إعادة تشغيل خدمة", username=unit)
                 _invalidate()
                 self._send({"ok": True})
+            elif path == "/api/server/reboot":
+                if body.get("confirm") is not True:
+                    raise ValueError("تأكيد إعادة تشغيل الخادم مطلوب")
+                subprocess.run(["systemd-run", "--unit=kennet-dashboard-reboot", "--collect",
+                                "--on-active=5s", "/usr/bin/systemctl", "reboot"],
+                               check=True, timeout=15, capture_output=True, text=True)
+                _audit("إعادة تشغيل الخادم")
+                self._send({"ok": True, "scheduled_in_seconds": 5})
+            elif path == "/api/services/restart-managed":
+                if body.get("confirm") is not True:
+                    raise ValueError("تأكيد إعادة تشغيل الخدمات مطلوب")
+                import settings_manager
+                active = []
+                for unit in settings_manager.RESTART_UNITS:
+                    result = subprocess.run(["systemctl", "is-active", "--quiet", unit],
+                                            capture_output=True, check=False, timeout=5)
+                    if result.returncode == 0:
+                        active.append(unit)
+                restarted, failures = [], []
+                for unit in active:
+                    try:
+                        subprocess.run(["systemctl", "restart", unit], check=True, timeout=45,
+                                       capture_output=True, text=True)
+                        restarted.append(unit)
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        failures.append({"unit": unit, "error": str(exc)[:300]})
+                _audit("إعادة تشغيل الخدمات المدارة", username=", ".join(restarted[:8]),
+                       result="success" if not failures else "partial")
+                _invalidate()
+                self._send({"ok": not failures, "restarted": restarted, "failures": failures})
+            elif path == "/api/settings/daily-reboot":
+                enabled = body.get("enabled")
+                if not isinstance(enabled, bool):
+                    raise ValueError("حالة الجدولة غير صالحة")
+                scheduled = str(body.get("time", ""))
+                if enabled and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", scheduled):
+                    raise ValueError("أدخل الوقت بصيغة 24 ساعة مثل 03:30")
+                _configure_daily_reboot(enabled, scheduled)
+                _audit("تحديث إعادة التشغيل اليومية", username=scheduled if enabled else "disabled")
+                self._send({"ok": True, "daily_reboot": _daily_reboot_state()})
+            elif path == "/api/settings/ssh-banner":
+                import settings_manager
+                message = body.get("message")
+                if not isinstance(message, str):
+                    raise ValueError("نص رسالة SSH غير صالح")
+                if len(message.encode("utf-8")) > settings_manager.MAX_SSH_BANNER_BYTES:
+                    raise ValueError(f"الحد الأقصى لطول الرسالة هو {settings_manager.MAX_SSH_BANNER_BYTES // 1024} كيلوبايت")
+                if any((ord(char) < 0x20 and char not in "\n\t") or ord(char) == 0x7F for char in message):
+                    raise ValueError("تحتوي الرسالة على محارف تحكم غير مسموح بها")
+                settings_manager._set_ssh_login_banner(message)
+                _audit("تعديل رسالة SSH")
+                self._send({"ok": True})
+            elif path == "/api/settings/domain":
+                domain = str(body.get("domain", "")).strip().lower().rstrip(".")
+                services, _ = _modules()
+                if not services.DOMAIN_RE.fullmatch(domain):
+                    raise ValueError("أدخل نطاقًا كاملاً صالحًا مثل vpn.example.com")
+                job_id = secrets.token_urlsafe(18)
+                job = {"job_id": job_id, "status": "running", "domain": domain,
+                       "started_at": dt.datetime.now(dt.timezone.utc).isoformat()}
+                with _settings_jobs_lock:
+                    _settings_jobs[job_id] = job
+                    for old_id, old_job in list(_settings_jobs.items()):
+                        if old_id != job_id and old_job.get("status") != "running":
+                            _settings_jobs.pop(old_id, None)
+                threading.Thread(target=_run_domain_job, args=(job_id, domain), daemon=True,
+                                 name="kennet-domain-setup").start()
+                self._send({"ok": True, "job_id": job_id})
             else:
                 self._send({"error": "المسار غير موجود"}, HTTPStatus.NOT_FOUND)
         except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
@@ -1035,15 +1113,93 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 def _settings() -> dict:
     services, panel = _modules()
+    import settings_manager
     state = services.state()
     uptime_seconds = 0
     try:
         uptime_seconds = int(float(Path("/proc/uptime").read_text(encoding="ascii").split()[0]))
     except (OSError, ValueError, IndexError):
         pass
+    try:
+        ssh_banner = settings_manager.SSH_BANNER.read_text(encoding="utf-8")
+    except OSError:
+        ssh_banner = ""
     return {"domain": state.get("domain", ""), "version": _installed_version(), "system": _system_info(state, _sample_metrics(), panel._system_metrics()[0], uptime_seconds),
             "services": [{"unit": unit, "name": _service_label(unit), "status": _service_state(unit)} for unit in SYSTEM_SERVICES],
-            "service_restart_supported": True}
+            "service_restart_supported": True, "ssh_banner": ssh_banner,
+            "daily_reboot": _daily_reboot_state()}
+
+
+def _daily_reboot_state() -> dict[str, str | bool]:
+    import settings_manager
+    timer_path = settings_manager.AUTO_REBOOT_TIMER
+    zone = settings_manager._server_timezone()
+    scheduled = ""
+    if timer_path.is_file():
+        try:
+            match = re.search(r"(?m)^OnCalendar=\*-\*-\* (\d{2}:\d{2}):\d{2}(?: ([^\s]+))?$",
+                              timer_path.read_text(encoding="utf-8"))
+            if match:
+                scheduled = match.group(1)
+                zone = match.group(2) or zone
+        except OSError:
+            pass
+    active = subprocess.run(["systemctl", "is-active", "--quiet", "kennet-auto-reboot.timer"],
+                            capture_output=True, check=False, timeout=5).returncode == 0
+    return {"enabled": active, "time": scheduled, "timezone": zone}
+
+
+def _configure_daily_reboot(enabled: bool, scheduled: str = "") -> None:
+    import settings_manager
+    service_path = settings_manager.AUTO_REBOOT_SERVICE
+    timer_path = settings_manager.AUTO_REBOOT_TIMER
+    if enabled:
+        zone = settings_manager._server_timezone()
+        service = ("[Unit]\nDescription=Daily scheduled KEN-NET VPS reboot\nDefaultDependencies=yes\n\n"
+                   "[Service]\nType=oneshot\nExecStart=/usr/bin/systemctl reboot\n")
+        timer = ("[Unit]\nDescription=Daily KEN-NET VPS reboot schedule\n\n[Timer]\n"
+                 f"OnCalendar=*-*-* {scheduled}:00 {zone}\nAccuracySec=1s\nRandomizedDelaySec=0\n"
+                 "Persistent=false\nUnit=kennet-auto-reboot.service\n\n[Install]\nWantedBy=timers.target\n")
+        previous = {service_path: service_path.read_text(encoding="utf-8") if service_path.exists() else None,
+                    timer_path: timer_path.read_text(encoding="utf-8") if timer_path.exists() else None}
+        try:
+            settings_manager._atomic_text(service_path, service)
+            settings_manager._atomic_text(timer_path, timer)
+            subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=15, capture_output=True, text=True)
+            subprocess.run(["systemctl", "enable", "--now", "kennet-auto-reboot.timer"],
+                           check=True, timeout=20, capture_output=True, text=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            for path, content in previous.items():
+                if content is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    settings_manager._atomic_text(path, content)
+            subprocess.run(["systemctl", "daemon-reload"], capture_output=True, check=False)
+            raise RuntimeError(f"تعذر تفعيل الجدولة؛ أُعيدت الملفات السابقة: {exc}") from exc
+        return
+    if service_path.exists() or timer_path.exists():
+        result = subprocess.run(["systemctl", "disable", "--now", "kennet-auto-reboot.timer"],
+                                capture_output=True, text=True, check=False, timeout=20)
+        if result.returncode:
+            raise RuntimeError((result.stderr or result.stdout or "تعذر إيقاف جدول إعادة التشغيل").strip())
+        timer_path.unlink(missing_ok=True)
+        service_path.unlink(missing_ok=True)
+        subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=15, capture_output=True, text=True)
+
+
+def _run_domain_job(job_id: str, domain: str) -> None:
+    try:
+        import bootstrap_manager
+        services, _ = _modules()
+        public_ip = bootstrap_manager._public_ipv4()
+        bootstrap_manager._set_domain_after_dns_check(domain, public_ip, services)
+        _audit("تغيير نطاق الخادم", username=domain)
+        _invalidate()
+        result: dict[str, object] = {"job_id": job_id, "status": "complete", "domain": domain}
+    except Exception as exc:
+        result = {"job_id": job_id, "status": "failed", "domain": domain, "error": str(exc)[:500]}
+    with _settings_jobs_lock:
+        _settings_jobs[job_id] = result
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
