@@ -534,3 +534,15 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 .modal:has(.account-detail-body)>.modal-header{flex:0 0 auto!important}
 .modal:has(.account-detail-body)>.account-detail-body{display:grid!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;scrollbar-gutter:stable!important}
 @media(max-width:700px){.modal:has(.account-detail-body){height:90vh!important;height:90dvh!important;max-height:90vh!important;max-height:90dvh!important}.modal:has(.account-detail-body)>.account-detail-body{-webkit-overflow-scrolling:touch!important}}
+
+.language-toggle{display:inline-grid!important;place-items:center!important;min-width:42px!important;height:36px!important;padding:0 10px!important;border:1px solid #d9c8f1!important;border-radius:999px!important;background:linear-gradient(145deg,#fff,#f5efff)!important;color:#642cc2!important;font:800 11px/1 Inter,Arial,sans-serif!important;box-shadow:0 3px 10px #4c24811a!important;cursor:pointer!important}
+.language-toggle:hover{border-color:#a87be5!important;background:#f0e5ff!important;transform:translateY(-1px)}
+html[dir="ltr"] body{direction:ltr}
+html[dir="ltr"] .sidebar{right:auto!important;left:0!important}
+@media(min-width:851px){html[dir="ltr"] .main-area{margin-left:250px!important;margin-right:0!important}}
+@media(max-width:1250px) and (min-width:851px){html[dir="ltr"] .main-area{margin-left:224px!important;margin-right:0!important}}
+html[dir="ltr"] .topbar-end{direction:ltr}
+html[dir="ltr"] .account-detail-actions-top,html[dir="ltr"] .account-detail-actions-bottom{justify-content:flex-start!important}
+html[dir="ltr"] .account-detail-fields .modal-info{direction:ltr;text-align:left}
+html[dir="ltr"] .accounts-table,html[dir="ltr"] .log-head,html[dir="ltr"] .log-row{direction:ltr;text-align:left}
+@media(max-width:850px){html[dir="ltr"] .sidebar{right:auto!important;left:0!important;transform:translateX(-105%)!important}html[dir="ltr"] .sidebar.open{transform:translateX(0)!important}}
