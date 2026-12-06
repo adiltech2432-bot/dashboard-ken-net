@@ -101,9 +101,9 @@
     if(d.credential)detailValues.push(['بيانات الدخول',d.credential]);
     if(d.public_key)detailValues.push(['المفتاح العام',d.public_key]);
     if(d.client_profile)detailValues.push(['ملف العميل',d.client_profile]);
-    if(d.connections_data)for(const [index,line] of [].concat(d.connections_data).entries())detailValues.push([`بيانات الاتصال · ${index+1}`,line]);
+    if(d.connections_data)for(const [index,line] of [].concat(d.connections_data).entries())detailValues.push([`سطر اتصال SSH · ${index+1}`,line,true]);
     if(d.profiles)for(const [name,value] of Object.entries(d.profiles))detailValues.push([`ملف OpenVPN · ${name}`,value]);
-    const detailValuesBlock=detailValues.length?`<section class="account-detail-section"><h3>بيانات الاتصال والملفات</h3><div class="detail-value-grid">${detailValues.map(([label,value])=>`<article class="detail-value-card"><span>${esc(labelsMap[label]||label)}</span><code dir="auto" tabindex="0">${esc(formatValue(value))}</code></article>`).join('')}</div></section>`:'';
+    const detailValuesBlock=detailValues.length?`<section class="account-detail-section"><h3>بيانات الاتصال والملفات</h3><div class="detail-value-grid">${detailValues.map(([label,value,copyable=false])=>{const text=formatValue(value);return `<article class="detail-value-card"><span>${esc(labelsMap[label]||label)}</span><code dir="auto" tabindex="0">${esc(text)}</code>${copyable?`<button type="button" class="copy-link-button" data-copy="${esc(text)}" aria-label="نسخ ${esc(label)}">نسخ السطر</button>`:''}</article>`}).join('')}</div></section>`:'';
 
     const generatedLinksBlock=generatedLinkEntries.length?`<section class="account-detail-section generated-links-section"><div class="account-detail-section-heading"><div><h3>روابط الاتصال المولّدة</h3><p>يمكن نسخ الروابط الجاهزة للاتصال من هنا.</p></div></div><div class="generated-link-grid">${generatedLinkEntries.map(([key,value])=>{const label=labelsMap[key]||key;const text=formatValue(value);return `<article class="generated-link-card"><span>${esc(label)}</span><div class="generated-link-value"><code dir="auto" tabindex="0">${esc(text)}</code><button type="button" class="copy-link-button" data-copy="${esc(text)}" aria-label="نسخ ${esc(label)}">نسخ الرابط</button></div></article>`}).join('')}</div></section>`:'';
 
