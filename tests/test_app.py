@@ -81,6 +81,12 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn("use_backend kennet_nginx_tls if dashboard_tls_h2", script)
         self.assertIn("haproxy -c -f", script)
 
+    def test_installer_adds_dashboard_route_to_each_nginx_listener(self):
+        script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("matches = list(re.finditer(re.escape(marker), text))", script)
+        self.assertIn('server_start = text.rfind("server {", 0, match.start())', script)
+        self.assertIn('"location ^~ /dashboard/" not in text[server_start:match.start()]', script)
+
     def test_installer_prompts_for_primary_domain_and_checks_tls_certificate(self):
         script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
         self.assertIn('read -r -p "Domain for the web dashboard [${CONFIGURED_DOMAIN}]: " DOMAIN', script)

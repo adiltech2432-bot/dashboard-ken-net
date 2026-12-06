@@ -125,15 +125,16 @@ cp -a "${SITE}" "${BACKUP}"
 cp -a "${HAPROXY}" "${HAPROXY_BACKUP}"
 python3 - "${SITE}" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 path = Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
-if "location ^~ /dashboard/" not in text:
-    marker = "    location / { return 404; }"
-    if marker not in text:
-        raise SystemExit("Cannot safely find the managed Nginx fallback location; no dashboard route was added.")
-    proxy = '''    location = /dashboard { return 301 https://$host/dashboard/; }
+marker = "    location / { return 404; }"
+matches = list(re.finditer(re.escape(marker), text))
+if not matches:
+    raise SystemExit("Cannot safely find the managed Nginx fallback location; no dashboard route was added.")
+proxy = '''    location = /dashboard { return 301 https://$host/dashboard/; }
     location ^~ /dashboard/ {
         proxy_pass http://127.0.0.1:8765/;
         proxy_http_version 1.1;
@@ -146,8 +147,13 @@ if "location ^~ /dashboard/" not in text:
         proxy_buffering off;
     }
 '''
-    text = text.replace(marker, proxy + marker)
-    path.write_text(text, encoding="utf-8")
+for match in reversed(matches):
+    server_start = text.rfind("server {", 0, match.start())
+    if server_start < 0:
+        raise SystemExit("Cannot identify the Nginx server block for the dashboard route.")
+    if "location ^~ /dashboard/" not in text[server_start:match.start()]:
+        text = text[:match.start()] + proxy + text[match.start():]
+path.write_text(text, encoding="utf-8")
 PY
 
 python3 - "${HAPROXY}" <<'PY'
