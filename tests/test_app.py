@@ -187,6 +187,11 @@ class DashboardSecurityTests(unittest.TestCase):
             with self.subTest(asset=asset):
                 response = self.request(asset)
                 self.assertEqual(response.status, 200)
+        sidebar_css = self.request("/sidebar-royal.css").read().decode()
+        self.assertIn("width:calc(100% - 250px)", sidebar_css)
+        self.assertIn("width:calc(100% - 224px)", sidebar_css)
+        html = self.request("/").read().decode()
+        self.assertIn("sidebar-royal.css?v=20261207-2", html)
 
     def test_server_settings_page_contains_requested_management_actions(self):
         html = self.request("/").read().decode()

@@ -143,3 +143,13 @@
 }
 @media(max-height:700px) and (max-width:850px){.brand-logo{width:min(100%,135px)!important;height:176px!important}.sidebar-promo{margin-block:6px!important}.side-health{min-height:48px!important}}
 @media(prefers-reduced-motion:reduce){.nav-link,.sidebar-promo button{transition:none!important}}
+
+/* Keep the fixed sidebar and content column on non-overlapping desktop tracks. */
+@media(min-width:1251px){
+  .sidebar{position:fixed!important;inset:0 0 0 auto!important;width:250px!important;z-index:30!important}
+  .main-area{box-sizing:border-box!important;width:calc(100% - 250px)!important;min-width:0!important;max-width:none!important;margin:0 250px 0 0!important}
+}
+@media(min-width:851px) and (max-width:1250px){
+  .sidebar{position:fixed!important;inset:0 0 0 auto!important;width:224px!important;z-index:30!important}
+  .main-area{box-sizing:border-box!important;width:calc(100% - 224px)!important;min-width:0!important;max-width:none!important;margin:0 224px 0 0!important}
+}
