@@ -179,6 +179,14 @@ class DashboardSecurityTests(unittest.TestCase):
         banner_image = self.request("/welcome-banner-reference.png")
         self.assertEqual(banner_image.status, 200)
         self.assertTrue(banner_image.headers.get_content_type().startswith("image/png"))
+        for asset in (
+            "/sidebar-royal.css", "/sidebar-brand.png", "/sidebar-icon-home.png",
+            "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
+            "/sidebar-system-shield.png", "/sidebar-online-indicator.png", "/sidebar-vip-crown.png",
+        ):
+            with self.subTest(asset=asset):
+                response = self.request(asset)
+                self.assertEqual(response.status, 200)
 
     def test_server_settings_page_contains_requested_management_actions(self):
         html = self.request("/").read().decode()

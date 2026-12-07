@@ -970,7 +970,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path in {"/", "/index.html"}:
             asset = STATIC / "index.html"
-        elif path in {"/app.js", "/i18n.js", "/styles.css", "/royal-theme.css", "/welcome-banner-depth.css", "/welcome-banner-reference.png", "/logo.svg", "/ken-net-logo.png", "/ken-net-symbol.png", "/world-map.svg"}:
+        elif path in {
+            "/app.js", "/i18n.js", "/styles.css", "/royal-theme.css",
+            "/welcome-banner-depth.css", "/welcome-banner-reference.png",
+            "/logo.svg", "/ken-net-logo.png", "/ken-net-symbol.png", "/world-map.svg",
+            "/sidebar-royal.css", "/sidebar-brand.png", "/sidebar-icon-home.png",
+            "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
+            "/sidebar-system-shield.png", "/sidebar-online-indicator.png", "/sidebar-vip-crown.png",
+        }:
             asset = STATIC / path.lstrip("/")
         else:
             self._send(b"Not found", HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8")
