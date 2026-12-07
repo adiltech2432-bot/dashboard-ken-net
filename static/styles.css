@@ -812,3 +812,9 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .resources-panel .server-mini{margin-top:12px}
 @media(max-width:850px){.resources-panel .resource-ring{width:94px!important;height:94px!important}}
 @media(max-width:580px){.resources-panel .resource-overview{gap:4px!important;padding:9px 0 13px!important}.resources-panel .resource-ring{width:82px!important;height:82px!important}.resources-panel .resource-ring:before{inset:6px}.resources-panel .resource-ring b{font-size:17px}}
+
+.account-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 18px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:12px}
+.account-pagination[hidden]{display:none!important}
+.account-pagination .button{min-height:34px;padding:6px 13px}
+.account-pagination .button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:580px){.account-pagination{justify-content:space-between;padding-inline:12px}}

@@ -50,9 +50,11 @@ class DashboardSecurityTests(unittest.TestCase):
         self.data_path = app.DATA_DIR
         self.events_path = app.EVENTS_PATH
         self.metrics_path = app.METRICS_PATH
+        self.last_metrics_compact = app._last_metrics_compact
         self.secure_cookie = app.COOKIE_SECURE
         app.CONFIG_PATH, app.DATA_DIR = self.config, self.data
         app.EVENTS_PATH, app.METRICS_PATH = self.events, self.metrics
+        app._last_metrics_compact = 0.0
         app.COOKIE_SECURE = False
         app._sessions.clear()
         app._login_attempts.clear()
@@ -71,6 +73,7 @@ class DashboardSecurityTests(unittest.TestCase):
         self.thread.join(timeout=2)
         app.CONFIG_PATH, app.DATA_DIR = self.config_path, self.data_path
         app.EVENTS_PATH, app.METRICS_PATH = self.events_path, self.metrics_path
+        app._last_metrics_compact = self.last_metrics_compact
         app.COOKIE_SECURE = self.secure_cookie
         app._sessions.clear()
         app._login_attempts.clear()
@@ -323,6 +326,83 @@ class DashboardSecurityTests(unittest.TestCase):
         result = app._metrics("24h")
         self.assertEqual(result["samples"][-1]["rx_bytes"], 4096)
         self.assertEqual(result["samples"][-1]["tx_bytes"], 2048)
+
+    def test_metrics_samples_append_and_compact_on_schedule(self):
+        now = app.dt.datetime.now(app.dt.timezone.utc).isoformat()
+        sample = {"time": now, "rx_total": 1, "tx_total": 2, "rx_rate": 0, "tx_rate": 0}
+        with patch.object(app.time, "monotonic", side_effect=[100.0, 101.0]), \
+             patch.object(app, "METRICS_COMPACT_INTERVAL", 3600):
+            app._persist_sample(sample)
+            first_compaction = app._last_metrics_compact
+            app._persist_sample({**sample, "rx_total": 3})
+        rows = [json.loads(line) for line in self.metrics.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[-1]["rx_total"], 3)
+        self.assertEqual(first_compaction, 100.0)
+        self.assertEqual(app._last_metrics_compact, first_compaction)
+
+    def test_metrics_response_downsampling_preserves_transfer_totals(self):
+        now = app.dt.datetime.now(app.dt.timezone.utc)
+        samples = []
+        for index in range(2000):
+            timestamp = now - app.dt.timedelta(seconds=(1999 - index) * 20)
+            samples.append({"time": timestamp.isoformat(), "rx_total": index,
+                            "tx_total": index * 2, "rx_rate": 0, "tx_rate": 0})
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.metrics.write_text("\n".join(json.dumps(row) for row in samples) + "\n", encoding="utf-8")
+        result = app._metrics("24h")
+        self.assertLessEqual(len(result["samples"]), app.METRICS_MAX_RESPONSE_SAMPLES)
+        self.assertEqual(sum(row["rx_bytes"] for row in result["samples"]), 1999)
+        self.assertEqual(sum(row["tx_bytes"] for row in result["samples"]), 3998)
+
+    def test_account_list_pagination_filters_without_changing_protocol_data(self):
+        accounts = [{"username": f"user_{index:03d}", "protocol": "ssh" if index % 2 == 0 else "trojan",
+                     "protocol_label": "SSH" if index % 2 == 0 else "Trojan",
+                     "status": "ACTIVE", "connections": 0, "days_remaining": 30}
+                    for index in range(120)]
+        result = app._account_page(accounts, {"protocol": ["ssh"], "page": ["2"], "page_size": ["10"]})
+        self.assertEqual(result["total"], 120)
+        self.assertEqual(result["matched_total"], 60)
+        self.assertEqual(result["page"], 2)
+        self.assertEqual(len(result["accounts"]), 10)
+        self.assertTrue(all(item["protocol"] == "ssh" for item in result["accounts"]))
+        self.assertEqual(result["protocol_counts"], {"all": 120, "ssh": 60, "vless": 0, "vmess": 0,
+                                                     "trojan": 60, "shadowsocks": 0, "openvpn": 0,
+                                                     "udp": 0, "wireguard": 0, "dnstt": 0})
+
+    def test_account_list_search_and_status_filters_are_applied_server_side(self):
+        accounts = [
+            {"username": "online_ssh", "protocol": "ssh", "protocol_label": "SSH", "status": "ACTIVE",
+             "connections": 2, "days_remaining": 1},
+            {"username": "offline_ssh", "protocol": "ssh", "protocol_label": "SSH", "status": "ACTIVE",
+             "connections": 0, "days_remaining": 30},
+            {"username": "expired_vless", "protocol": "vless", "protocol_label": "VLESS", "status": "EXPIRED",
+             "connections": None, "days_remaining": 0},
+        ]
+        result = app._account_page(accounts, {"q": ["ssh"], "status": ["online"]})
+        self.assertEqual([item["username"] for item in result["accounts"]], ["online_ssh"])
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["matched_total"], 1)
+
+    def test_accounts_api_returns_bounded_page_and_protocol_counts(self):
+        accounts = [{"username": f"user_{index:03d}", "protocol": "ssh" if index % 2 == 0 else "trojan",
+                     "protocol_label": "SSH" if index % 2 == 0 else "Trojan",
+                     "status": "ACTIVE", "connections": 0, "days_remaining": 30}
+                    for index in range(9)]
+        with patch.object(app, "_all_accounts", return_value=accounts):
+            self.login()
+            result = json.loads(self.request("/api/accounts?page=2&page_size=3&protocol=ssh").read())
+        self.assertEqual(result["total"], 9)
+        self.assertEqual(result["matched_total"], 5)
+        self.assertEqual(result["page"], 2)
+        self.assertEqual(len(result["accounts"]), 2)
+        self.assertEqual(result["protocol_counts"]["ssh"], 5)
+
+    def test_event_action_translations_cover_dashboard_audit_events(self):
+        source = (Path(__file__).resolve().parents[1] / "static" / "i18n.js").read_text(encoding="utf-8")
+        for action in ("تسجيل دخول", "محاولة دخول", "إنشاء حساب", "تجديد حساب", "حذف حساب",
+                       "إعادة تشغيل خدمة", "إعادة تشغيل الخدمات المدارة", "تغيير نطاق الخادم"):
+            self.assertIn(f"'{action}':", source)
 
 
 if __name__ == "__main__":

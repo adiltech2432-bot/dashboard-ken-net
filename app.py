@@ -59,6 +59,9 @@ _sample_lock = threading.Lock()
 _last_net: tuple[int, int, float] | None = None
 _last_cpu: tuple[int, int] | None = None
 _last_sample = 0.0
+_last_metrics_compact = 0.0
+METRICS_COMPACT_INTERVAL = 24 * 60 * 60
+METRICS_MAX_RESPONSE_SAMPLES = 1400
 _cache_lock = threading.Lock()
 _last_seen_lock = threading.RLock()
 _last_seen_cache: dict[str, str] | None = None
@@ -199,12 +202,17 @@ def _sample_metrics() -> dict:
 
 
 def _persist_sample(row: dict) -> None:
+    global _last_metrics_compact
     DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     with _sample_lock:
-        prior = METRICS_PATH.read_text(encoding="utf-8").splitlines() if METRICS_PATH.exists() else []
+        with METRICS_PATH.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, separators=(",", ":")) + "\n")
+        now = time.monotonic()
+        if _last_metrics_compact and now - _last_metrics_compact < METRICS_COMPACT_INTERVAL:
+            return
         cutoff = time.time() - 31 * 86400
         valid = []
-        for line in prior[-50000:]:
+        for line in METRICS_PATH.read_text(encoding="utf-8").splitlines()[-50000:]:
             try:
                 item = json.loads(line)
                 stamp = dt.datetime.fromisoformat(item["time"]).timestamp()
@@ -212,9 +220,14 @@ def _persist_sample(row: dict) -> None:
                     valid.append(line)
             except (KeyError, TypeError, ValueError):
                 continue
-        valid.append(json.dumps(row, separators=(",", ":")))
-        METRICS_PATH.write_text("\n".join(valid) + "\n", encoding="utf-8")
-        os.chmod(METRICS_PATH, 0o600)
+        temporary = METRICS_PATH.with_name(f".{METRICS_PATH.name}.{secrets.token_hex(6)}")
+        try:
+            temporary.write_text("\n".join(valid) + "\n", encoding="utf-8")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, METRICS_PATH)
+        finally:
+            temporary.unlink(missing_ok=True)
+        _last_metrics_compact = now
 
 
 def _metrics_worker() -> None:
@@ -330,6 +343,43 @@ def _all_accounts() -> list[dict]:
         record.pop("_source", None)
     _attach_last_seen(records)
     return sorted(records, key=lambda x: (x["protocol"], x["username"].casefold()))
+
+
+def _account_page(accounts: list[dict], params: dict[str, list[str]]) -> dict:
+    """Filter account rows and return one bounded page for the dashboard."""
+    total_accounts = len(accounts)
+    protocol = (params.get("protocol", [""])[0] or "").casefold()
+    query = (params.get("q", [""])[0] or "").strip().casefold()
+    status = (params.get("status", [""])[0] or "").casefold()
+    protocol_counts = {"all": len(accounts), **{key: 0 for key in PROTOCOLS}}
+    for account in accounts:
+        protocol_counts[account["protocol"]] = protocol_counts.get(account["protocol"], 0) + 1
+    if protocol in PROTOCOLS:
+        accounts = [account for account in accounts if account["protocol"] == protocol]
+    if query:
+        accounts = [account for account in accounts if query in " ".join((
+            str(account.get("username", "")), str(account.get("protocol_label", "")),
+            str(account.get("status", "")))).casefold()]
+    if status == "online":
+        accounts = [account for account in accounts if int(account.get("connections") or 0) > 0]
+    elif status == "expired":
+        accounts = [account for account in accounts if account.get("status") == "EXPIRED"]
+    elif status == "expiring":
+        accounts = [account for account in accounts if account.get("status") != "EXPIRED" and
+                    account.get("days_remaining") is not None and 0 <= int(account["days_remaining"]) <= 3]
+    try:
+        page_size = min(100, max(1, int(params.get("page_size", ["50"])[0])))
+        page = max(1, int(params.get("page", ["1"])[0]))
+    except (ValueError, TypeError):
+        page_size, page = 50, 1
+    matched_total = len(accounts)
+    page_count = max(1, (matched_total + page_size - 1) // page_size)
+    page = min(page, page_count)
+    start = (page - 1) * page_size
+    return {"accounts": accounts[start:start + page_size], "protocol_counts": protocol_counts,
+            "total": total_accounts,
+            "matched_total": matched_total, "page": page, "page_size": page_size,
+            "page_count": page_count}
 
 
 def _attach_last_seen(records: list[dict]) -> None:
@@ -509,6 +559,15 @@ def _metrics(range_name: str) -> dict:
                 previous = {"timestamp": timestamp, "row": row}
             except (ValueError, KeyError, TypeError):
                 continue
+    if len(rows) > METRICS_MAX_RESPONSE_SAMPLES:
+        bucket_size = (len(rows) + METRICS_MAX_RESPONSE_SAMPLES - 1) // METRICS_MAX_RESPONSE_SAMPLES
+        compacted = []
+        for start in range(0, len(rows), bucket_size):
+            group = rows[start:start + bucket_size]
+            compacted.append({"time": group[-1]["time"],
+                              "rx_bytes": sum(int(item.get("rx_bytes", 0)) for item in group),
+                              "tx_bytes": sum(int(item.get("tx_bytes", 0)) for item in group)})
+        rows = compacted
     return {"range": range_name, "samples": rows, "retention_starts": rows[0]["time"] if rows else None,
             "sample_interval_seconds": 60}
 
@@ -875,16 +934,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if path == "/api/session":
                     self._send({"authenticated": True, "csrf": session["csrf"]})
                 elif path == "/api/overview":
-                    self._send(_overview(force=True))
+                    self._send(_overview())
                 elif path == "/api/live":
                     self._send(_live_metrics())
                 elif path == "/api/accounts":
                     params = parse_qs(urlparse(self.path).query)
-                    proto = params.get("protocol", [""])[0]
                     accounts = _all_accounts()
-                    if proto:
-                        accounts = [x for x in accounts if x["protocol"] == proto]
-                    self._send({"accounts": accounts, "protocols": PROTOCOL_LABELS})
+                    result = _account_page(accounts, params)
+                    result["protocols"] = PROTOCOL_LABELS
+                    self._send(result)
                 elif path.startswith("/api/accounts/"):
                     parts = [unquote(x) for x in path.split("/")[3:]]
                     if len(parts) != 2:
