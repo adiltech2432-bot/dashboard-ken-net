@@ -73,10 +73,18 @@ install -o root -g root -m 0644 "${SOURCE}/static/app.js" "${DEST}/static/app.js
 install -o root -g root -m 0644 "${SOURCE}/static/styles.css" "${DEST}/static/styles.css"
 install -o root -g root -m 0644 "${SOURCE}/static/royal-theme.css" "${DEST}/static/royal-theme.css"
 install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-depth.css" "${DEST}/static/welcome-banner-depth.css"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-royal.css" "${DEST}/static/sidebar-royal.css"
 install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-reference.png" "${DEST}/static/welcome-banner-reference.png"
 install -o root -g root -m 0644 "${SOURCE}/static/logo.svg" "${DEST}/static/logo.svg"
 install -o root -g root -m 0644 "${SOURCE}/static/ken-net-logo.png" "${DEST}/static/ken-net-logo.png"
 install -o root -g root -m 0644 "${SOURCE}/static/ken-net-symbol.png" "${DEST}/static/ken-net-symbol.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-brand.png" "${DEST}/static/sidebar-brand.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-home.png" "${DEST}/static/sidebar-icon-home.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-accounts.png" "${DEST}/static/sidebar-icon-accounts.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-vpn-settings.png" "${DEST}/static/sidebar-icon-vpn-settings.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-system-shield.png" "${DEST}/static/sidebar-system-shield.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-online-indicator.png" "${DEST}/static/sidebar-online-indicator.png"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-vip-crown.png" "${DEST}/static/sidebar-vip-crown.png"
 install -o root -g root -m 0644 "${SOURCE}/static/world-map.svg" "${DEST}/static/world-map.svg"
 install -d -o root -g root -m 0700 /etc/kennet-web-dashboard /var/lib/kennet-web-dashboard
 
