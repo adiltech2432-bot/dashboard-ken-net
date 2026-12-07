@@ -64,3 +64,16 @@
 #page-overview .hero-grid>.hero-banner:after{inset:0!important;border:1px solid #ffffffb8!important;box-shadow:inset 0 1px 0 #fff!important;pointer-events:none!important}
 #page-overview .hero-grid>.hero-banner .hero-reference-image{inset:0!important;left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:inherit!important;clip-path:inset(0 round 19px)!important;object-fit:contain!important;object-position:center!important}
 @media(max-width:850px){#page-overview .hero-grid>.hero-banner{border-radius:17px!important}#page-overview .hero-grid>.hero-banner:before,#page-overview .hero-grid>.hero-banner:after{clip-path:inset(0 round 16px)!important}#page-overview .hero-grid>.hero-banner .hero-reference-image{clip-path:inset(0 round 16px)!important}}
+
+/* Shared royal 3D card language: preserve each card's own color and content layout. */
+:is(.panel,.metric-card,.create-panel,.settings-action-card,.service-shortcut,.account-card,.account-detail-summary,.account-detail-metric,.account-detail-section,.detail-value-card,.generated-link-card,.detail-row,.protocol-info,.info-panel,.server-details-panel,.managed-services-panel,.log-panel){
+  --card-accent:var(--action,var(--service-color,var(--tone,#7540c8)));
+  border-color:color-mix(in srgb,var(--card-accent) 20%,#ded4ee)!important;
+  box-shadow:inset 0 1px 0 #ffffffdf,inset 0 -2px 0 color-mix(in srgb,var(--card-accent) 10%,#e8e0f1),0 3px 0 color-mix(in srgb,var(--card-accent) 17%,#ddd3eb),0 9px 18px color-mix(in srgb,var(--card-accent) 9%,transparent),0 18px 34px #34204c0b!important;
+  transform-style:preserve-3d;
+}
+:is(.panel,.create-panel,.account-detail-section,.protocol-info,.info-panel,.server-details-panel,.managed-services-panel,.log-panel){border-radius:19px!important}
+:is(.metric-card,.settings-action-card,.service-shortcut,.account-card,.account-detail-summary,.account-detail-metric,.detail-value-card,.generated-link-card,.detail-row){border-radius:15px!important}
+:is(.metric-card,.settings-action-card,.service-shortcut,.account-card):hover{transform:translateY(-2px)!important;border-color:color-mix(in srgb,var(--card-accent) 38%,white)!important;box-shadow:inset 0 1px 0 #fff,0 4px 0 color-mix(in srgb,var(--card-accent) 18%,#d8caeb),0 13px 24px color-mix(in srgb,var(--card-accent) 16%,transparent),0 22px 36px #34204c12!important}
+:is(.settings-action-card,.service-shortcut,.account-card,.metric-card):active{transform:translateY(0)!important;box-shadow:inset 0 2px 5px #34204c18,0 1px 0 color-mix(in srgb,var(--card-accent) 18%,#d8caeb)!important}
+@media(prefers-reduced-motion:reduce){:is(.metric-card,.settings-action-card,.service-shortcut,.account-card){transition:none!important}}
