@@ -52,3 +52,8 @@
 #page-overview .service-overview-panel .service-list{grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-template-rows:none!important;gap:9px!important}
 @media(max-width:850px){#page-overview .hero-grid{gap:10px!important}#page-overview .hero-grid>.hero-banner{aspect-ratio:3.6484/1!important;border-radius:16px!important}#page-overview .service-overview-panel .service-list{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:580px){#page-overview .hero-grid>.hero-banner{aspect-ratio:2.7/1!important}#page-overview .service-overview-panel .service-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}}
+/* Keep the complete artwork and its account button inside the card at every width. */
+#page-overview .hero-grid>.hero-banner{aspect-ratio:2127/583!important}
+#page-overview .hero-grid>.hero-banner .hero-reference-image{object-fit:contain!important}
+@media(max-width:850px){#page-overview .hero-grid>.hero-banner{aspect-ratio:2127/583!important}}
+@media(max-width:580px){#page-overview .hero-grid>.hero-banner{aspect-ratio:2127/583!important}}
