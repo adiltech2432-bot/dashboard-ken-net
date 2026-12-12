@@ -586,6 +586,12 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
   #app:not([hidden])>.main-area{border-radius:0!important;background:transparent!important;box-shadow:none!important}
   #page-overview .traffic-panel,#page-overview .connections-panel,#page-overview .resources-panel,#page-overview .activity-panel,#page-overview .alerts-panel{grid-column:1!important;grid-row:auto!important}
 }
+@media(min-width:851px){
+  html[dir="ltr"] #app:not([hidden])>.main-area{margin:14px 0 14px 250px!important;border-right:1px solid #e7def3!important;border-left:0!important;border-radius:0 28px 28px 0!important}
+}
+@media(min-width:851px) and (max-width:1250px){
+  html[dir="ltr"] #app:not([hidden])>.main-area{margin-left:224px!important}
+}
 
 .language-toggle{display:inline-grid!important;place-items:center!important;min-width:42px!important;height:36px!important;padding:0 10px!important;border:1px solid #d9c8f1!important;border-radius:999px!important;background:linear-gradient(145deg,#fff,#f5efff)!important;color:#642cc2!important;font:800 11px/1 Inter,Arial,sans-serif!important;box-shadow:0 3px 10px #4c24811a!important;cursor:pointer!important}
 .language-toggle:hover{border-color:#a87be5!important;background:#f0e5ff!important;transform:translateY(-1px)}
