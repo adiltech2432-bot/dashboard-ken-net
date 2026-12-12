@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261206-6">
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261207-4">
   <link rel="stylesheet" href="/dashboard/sidebar-royal.css?v=20261208-1">
+  <link rel="stylesheet" href="/dashboard/resources-card.css?v=20261212-2">
   <script src="/dashboard/i18n.js?v=20261207-1" defer></script>
   <script src="/dashboard/app.js?v=20261212-8" defer></script>
 </head>
@@ -115,15 +116,22 @@
           </div>
           <div class="dashboard-column secondary-column">
           <article class="panel resources-panel">
-            <div class="panel-heading"><div><p class="eyebrow">الحالة اللحظية</p><h2>موارد الخادم</h2></div><span class="live-chip compact"><i></i> مباشر</span></div>
-            <div class="resource-overview">
-              <div class="resource-meter cpu-meter"><div class="resource-ring cpu-ring" id="cpu-ring"><div><b id="cpu-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4M10 10h4v4h-4z"/></svg><span>المعالج</span></div><small class="resource-detail">استخدام المعالج</small></div>
-              <div class="resource-meter ram-meter"><div class="resource-ring ram-ring" id="ram-ring"><div><b id="ram-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7V4m5 3V4m5 3V4M7 17v3m5-3v3m5-3v3M7 11h2m3 0h2m3 0h2"/></svg><span>الذاكرة</span></div><small class="resource-detail" id="ram-label">—</small></div>
-              <div class="resource-meter disk-meter"><div class="resource-ring disk-ring" id="disk-ring"><div><b id="disk-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 8h10m-10 4h6m4 4h.01"/></svg><span>القرص</span></div><small class="resource-detail" id="disk-used-label">—</small></div>
+            <div class="resources-hero">
+              <span class="resources-connect"><i></i><span>متصل</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.4a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01"/></svg></span>
+              <div class="resources-hero-title"><p class="eyebrow">الحالة الشخصية</p><h2>موارد الخادم</h2></div>
+              <svg class="resources-hero-art" viewBox="0 0 190 100" aria-hidden="true"><defs><linearGradient id="rackGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8bdcff"/><stop offset="1" stop-color="#087bff"/></linearGradient></defs><circle cx="145" cy="49" r="37" fill="#d9eeff" stroke="#80bdff" stroke-width="2"/><path d="M108 49h74M145 12c-18 18-18 56 0 74m0-74c18 18 18 56 0 74M112 33h66m-66 32h66" fill="none" stroke="#2688ed" stroke-width="2" opacity=".76"/><g transform="translate(22 15)" fill="#f8fcff" stroke="url(#rackGlow)" stroke-width="2"><rect x="0" y="0" width="48" height="20" rx="4"/><rect x="0" y="25" width="48" height="20" rx="4"/><rect x="0" y="50" width="48" height="20" rx="4"/><path d="M8 7h20M8 32h20M8 57h20"/><circle cx="39" cy="10" r="2" fill="#00d58b"/><circle cx="39" cy="35" r="2" fill="#087bff"/><circle cx="39" cy="60" r="2" fill="#963bff"/></g></svg>
             </div>
-            <div class="resource-line"><div><span>مساحة القرص</span><b id="disk-label">—</b></div><div class="progress-track"><i id="disk-progress"></i></div></div>
-            <div class="server-mini"><span><i class="server-square"></i><span id="server-os">—</span></span><span id="server-uptime">—</span></div>
-            <div class="server-health"><span class="server-health-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><span><b>حالة الخادم</b><small id="resource-updated-at">قراءة مباشرة من النظام</small></span><i class="server-health-dot"></i></div>
+            <div class="resource-overview">
+              <div class="resource-meter disk-meter"><div class="resource-ring disk-ring" id="disk-ring"><div><b id="disk-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 8h10m-10 4h6m4 4h.01"/></svg><span>القرص</span></div><small class="resource-detail" id="disk-used-label">—</small></div>
+              <div class="resource-meter ram-meter"><div class="resource-ring ram-ring" id="ram-ring"><div><b id="ram-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7V4m5 3V4m5 3V4M7 17v3m5-3v3m5-3v3M7 11h2m3 0h2m3 0h2"/></svg><span>الذاكرة</span></div><small class="resource-detail" id="ram-label">—</small></div>
+              <div class="resource-meter cpu-meter"><div class="resource-ring cpu-ring" id="cpu-ring"><div><b id="cpu-value">—</b></div></div><div class="resource-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4M10 10h4v4h-4z"/></svg><span>المعالج</span></div><small class="resource-detail">استخدام المعالج</small></div>
+            </div>
+            <div class="resource-line"><div><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5m-16 6v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg>مساحة القرص</span><b id="disk-label">—</b></div><div class="progress-track"><i id="disk-progress"></i></div></div>
+            <div class="resources-bottom">
+              <div class="resource-info uptime-info"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4m8-4v4M3 9h18M8 13h2m4 0h2m-8 4h2m4 0h2"/></svg><span><b id="server-uptime">—</b><small>مدة التشغيل</small></span></div>
+              <div class="resource-info os-info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m2 3 6 3M10 13l-5 4"/></svg><span><b id="server-os">—</b><small>نظام التشغيل</small></span></div>
+              <div class="resource-info server-health"><span class="server-health-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><span><b>حالة الخادم</b><small id="resource-updated-at">قراءة مباشرة من النظام</small></span><i class="server-health-dot"></i></div>
+            </div>
           </article>
           <article class="panel alerts-panel">
             <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
