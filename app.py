@@ -1070,7 +1070,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             asset = STATIC / "index.html"
         elif path in {
             "/app.js", "/i18n.js", "/styles.css", "/royal-theme.css",
-            "/welcome-banner-depth.css", "/resources-card.css", "/welcome-banner-reference.png",
+            "/welcome-banner-depth.css", "/resources-card.css", "/connections-chart.css", "/welcome-banner-reference.png",
             "/logo.svg", "/ken-net-logo.png", "/ken-net-symbol.png", "/world-map.svg",
             "/sidebar-royal.css", "/sidebar-brand.png", "/sidebar-icon-home.png",
             "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
