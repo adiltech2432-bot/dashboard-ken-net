@@ -20,7 +20,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const fmtBytes = value => {let n=Number(value||0),u=['B','KB','MB','GB','TB'],i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=100?Math.round(n):n.toFixed(1)} ${u[i]}`};
   const fmtRate = value => {const mbps=Math.max(0,Number(value||0))*8/1_000_000;const digits=mbps>=100?0:mbps>=10?1:mbps>=0.1?2:mbps>0?3:2;return `${mbps.toFixed(digits)} Mbps`};
-  const fmtMbps = value => {const mbps=Math.max(0,Number(value||0)),digits=mbps>=100?0:mbps>=10?1:mbps>=0.1?2:mbps>0?3:2;return `${mbps.toFixed(digits)} Mbps`};
+  const fmtMbps = value => {const mbps=Math.max(0,Number(value||0)),digits=mbps>=100?0:mbps>=10?1:mbps>=1?2:mbps>=0.1?3:mbps>=0.01?4:5;return `${mbps.toFixed(digits)} Mbps`};
   const bucketMbps = (row,key) => Number(row[key]||0)*8/(Math.max(1,Number(row.sample_count||0)*state.trafficSampleInterval)*1_000_000);
   const chartMetric = (row,key,range) => range==='24h'?bucketMbps(row,key):Number(row[key]||0);
   const fmtChartMetric = (value,range) => range==='24h'?fmtMbps(value):fmtBytes(value);
@@ -75,7 +75,7 @@
       svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="chart-empty">بانتظار أولى عينات القياس</text>`;
       return;
     }
-    const max=Math.max(1,...rows.filter(row=>row.available).flatMap(row=>[chartMetric(row,'rx_bytes',range),chartMetric(row,'tx_bytes',range)]));
+    const chartValues=rows.filter(row=>row.available).flatMap(row=>[chartMetric(row,'rx_bytes',range),chartMetric(row,'tx_bytes',range)]),rawMax=Math.max(0,...chartValues),max=range==='24h'?Math.max(0.000001,rawMax):Math.max(1,rawMax);
     const groupWidth=w/rows.length,barGap=Math.min(4,groupWidth*.1),groupInset=Math.min(5,groupWidth*.16),barWidth=Math.max(1,Math.min(13,(groupWidth-groupInset*2-barGap)/2));
     const y=value=>top+h-(value/max)*h;
     let grid='';
