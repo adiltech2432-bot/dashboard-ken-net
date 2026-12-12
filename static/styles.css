@@ -843,6 +843,10 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .traffic-tooltip-stats .upload-stat i{background:#8956e8}
 .traffic-tooltip-stats .total-stat i{background:#1aaa78}
 .traffic-tooltip-stats .samples-stat i{background:#e8a52e}
+#page-overview .traffic-live-meter{min-height:78px}
+#page-overview .traffic-live-copy .traffic-live-peak{display:flex;align-items:center;gap:5px;color:#715d88;font-size:8px;font-weight:700;line-height:1.35;white-space:nowrap}
+#page-overview .traffic-live-copy .traffic-live-peak b{color:#5e2ab5;font:800 8px/1.2 Inter,'IBM Plex Sans Arabic',sans-serif;direction:ltr}
+@media(max-width:850px){#page-overview .traffic-live-meter{min-height:76px}}
 /* Keep dashboard cards and their inner controls from colliding on tablet widths. */
 @media(max-width:1150px) and (min-width:851px){
   #page-overview .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}

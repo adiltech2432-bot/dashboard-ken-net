@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261207-4">
   <link rel="stylesheet" href="/dashboard/sidebar-royal.css?v=20261208-1">
   <script src="/dashboard/i18n.js?v=20261207-1" defer></script>
-  <script src="/dashboard/app.js?v=20261212-6" defer></script>
+  <script src="/dashboard/app.js?v=20261212-7" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -100,13 +100,13 @@
           <article class="panel traffic-panel">
             <div class="panel-heading"><div><p class="eyebrow">حركة الشبكة</p><h2>استهلاك البيانات</h2></div><div class="range-switch" role="group" aria-label="الفترة الزمنية"><button data-range="24h" class="selected">24 ساعة</button><button data-range="7d">7 أيام</button><button data-range="30d">30 يومًا</button></div></div>
             <div class="traffic-live" aria-label="سرعة الشبكة الحالية">
-              <div class="traffic-live-meter download"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 19h14"/></svg></span><span class="traffic-live-copy"><small>سرعة التنزيل الآن</small><b id="traffic-down-rate">—</b></span><i class="traffic-live-dot"></i></div>
-              <div class="traffic-live-meter upload"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V9m5 5-5-5-5 5m-2-9h14"/></svg></span><span class="traffic-live-copy"><small>سرعة الرفع الآن</small><b id="traffic-up-rate">—</b></span><i class="traffic-live-dot"></i></div>
+              <div class="traffic-live-meter download"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 19h14"/></svg></span><span class="traffic-live-copy"><small>سرعة التنزيل الآن</small><b id="traffic-down-rate">—</b><small class="traffic-live-peak">أعلى سرعة في الفترة <b id="traffic-down-peak">—</b></small></span><i class="traffic-live-dot"></i></div>
+              <div class="traffic-live-meter upload"><span class="traffic-live-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V9m5 5-5-5-5 5m-2-9h14"/></svg></span><span class="traffic-live-copy"><small>سرعة الرفع الآن</small><b id="traffic-up-rate">—</b><small class="traffic-live-peak">أعلى سرعة في الفترة <b id="traffic-up-peak">—</b></small></span><i class="traffic-live-dot"></i></div>
               <span class="traffic-updated"><i></i> مباشر · <span id="traffic-updated-at">—</span></span>
             </div>
             <div class="chart-legend"><span><i class="legend-dot down"></i> تنزيل</span><span><i class="legend-dot up"></i> رفع</span><small id="traffic-period">يتم جمع البيانات من وقت تثبيت اللوحة</small></div>
             <div class="chart-wrap"><svg id="traffic-chart" viewBox="0 0 760 250" preserveAspectRatio="none" direction="ltr" role="group" aria-label="رسم استهلاك البيانات للشبكة"></svg><div id="traffic-tooltip" class="traffic-tooltip" role="dialog" aria-label="إحصائيات الفترة المحددة" hidden></div></div>
-            <div class="traffic-totals"><div><small>إجمالي التنزيل</small><b id="traffic-down">—</b></div><div><small>إجمالي الرفع</small><b id="traffic-up">—</b></div><div><small>مدة الاحتفاظ</small><b>30 يومًا</b></div></div>
+            <div class="traffic-totals"><div><small id="traffic-down-label">إجمالي التنزيل · 24 ساعة</small><b id="traffic-down">—</b></div><div><small id="traffic-up-label">إجمالي الرفع · 24 ساعة</small><b id="traffic-up">—</b></div><div><small>مدة الاحتفاظ</small><b>30 يومًا</b></div></div>
           </article>
           <article class="panel activity-panel">
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>

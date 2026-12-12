@@ -107,6 +107,10 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn("#page-overview .traffic-live{grid-template-columns:repeat(2,minmax(0,1fr))!important", styles)
         self.assertIn("left=82,right=14", script)
         self.assertIn("groupInset=Math.min(5,groupWidth*.16)", script)
+        self.assertIn("const bucketMbps = (row,key) => Number(row[key]||0)*8/(Math.max(1,Number(row.sample_count||0)*state.trafficSampleInterval)*1_000_000)", script)
+        self.assertIn("const chartMetric = (row,key,range) => range==='24h'?bucketMbps(row,key):Number(row[key]||0)", script)
+        self.assertIn("$('#traffic-down-peak').textContent=fmtMbps(peak('rx_peak_mbps'))", script)
+        self.assertIn("$('#traffic-up-peak').textContent=fmtMbps(peak('tx_peak_mbps'))", script)
         self.assertIn("const tick=rows.map((row,index)=>", script)
         self.assertIn("data-traffic-index=\"${index}\"", script)
         self.assertIn("function showTrafficTooltip(index,anchor)", script)
@@ -361,6 +365,8 @@ class DashboardSecurityTests(unittest.TestCase):
         result = app._metrics("24h")
         self.assertEqual(result["samples"][-1]["rx_bytes"], 4096)
         self.assertEqual(result["samples"][-1]["tx_bytes"], 2048)
+        self.assertAlmostEqual(result["samples"][-1]["rx_peak_mbps"], 68 * 8 / 1_000_000)
+        self.assertAlmostEqual(result["samples"][-1]["tx_peak_mbps"], 34 * 8 / 1_000_000)
 
     def test_metrics_samples_append_and_compact_on_schedule(self):
         now = app.dt.datetime.now(app.dt.timezone.utc).isoformat()

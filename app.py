@@ -66,7 +66,7 @@ METRICS_COMPACT_INTERVAL = 24 * 60 * 60
 _cache_lock = threading.Lock()
 _metrics_cache_lock = threading.Lock()
 _metrics_cache_signature: tuple[str, int, int, int] | None = None
-_metrics_cache_rows: tuple[tuple[float, int, int], ...] = ()
+_metrics_cache_rows: tuple[tuple[float, int, int, float, float], ...] = ()
 _last_seen_lock = threading.RLock()
 _last_seen_cache: dict[str, str] | None = None
 _overview_cache: tuple[float, dict] | None = None
@@ -578,7 +578,9 @@ def _metrics(range_name: str) -> dict:
                             if elapsed > 15 * 60:
                                 rx_bytes = max(0, int(float(item.get("rx_rate", 0)) * 60))
                                 tx_bytes = max(0, int(float(item.get("tx_rate", 0)) * 60))
-                        parsed.append((timestamp, rx_bytes, tx_bytes))
+                        rx_rate = max(0.0, float(item.get("rx_rate", 0)))
+                        tx_rate = max(0.0, float(item.get("tx_rate", 0)))
+                        parsed.append((timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate))
                         previous = (timestamp, item)
                     except (ValueError, KeyError, TypeError):
                         continue
@@ -592,11 +594,12 @@ def _metrics(range_name: str) -> dict:
     # resolution: hourly for 24h and one calendar-day bucket for 7d/30d.
     buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * bucket_seconds).astimezone().isoformat(),
                 "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * bucket_seconds).astimezone().isoformat(),
-                "rx_bytes": 0, "tx_bytes": 0, "sample_count": 0, "available": False}
+                "rx_bytes": 0, "tx_bytes": 0, "rx_peak_mbps": 0.0, "tx_peak_mbps": 0.0,
+                "sample_count": 0, "available": False}
                for index in range(bucket_count)]
     retention_start = None
     window_start = bisect_left(metric_rows, (cutoff,))
-    for timestamp, rx_bytes, tx_bytes in metric_rows[window_start:]:
+    for timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate in metric_rows[window_start:]:
         index = int((timestamp - cutoff) // bucket_seconds)
         if 0 <= index < bucket_count:
             if retention_start is None:
@@ -604,6 +607,8 @@ def _metrics(range_name: str) -> dict:
             bucket = buckets[index]
             bucket["rx_bytes"] += rx_bytes
             bucket["tx_bytes"] += tx_bytes
+            bucket["rx_peak_mbps"] = max(bucket["rx_peak_mbps"], rx_rate * 8 / 1_000_000)
+            bucket["tx_peak_mbps"] = max(bucket["tx_peak_mbps"], tx_rate * 8 / 1_000_000)
             bucket["sample_count"] += 1
             bucket["available"] = True
 
