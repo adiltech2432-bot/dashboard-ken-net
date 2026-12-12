@@ -72,7 +72,7 @@
     if(!svg)return;
     const count=range==='24h'?24:30,W=Math.max(760,count*26+76),H=242,left=48,right=12,top=16,bottom=43,plotH=H-top-bottom,groupW=(W-left-right)/count;
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('preserveAspectRatio','none');svg.innerHTML='';if(detail)delete detail.dataset.selected;
-    const peak=Math.max(0,...rows.filter(row=>row.available).map(row=>Number(row.peak_sessions)||0));
+    const peak=Math.max(0,...rows.filter(row=>row.available).map(row=>Number(row.peak_sessions)||0)),axisMax=Math.max(4,Math.ceil(peak/4)*4);
     $('#connections-period-peak').textContent=rows.some(row=>row.available)?String(peak):'—';
     const available=rows.filter(row=>row.available).length;
     const observed=rows.reduce((sum,row)=>sum+(Number(row.sample_count)||0),0);
@@ -80,12 +80,12 @@
     const locale=window.KENNET_I18N?.locale()||'ar-MA';
     let content='';
     for(let level=0;level<=4;level++){
-      const value=peak===0?0:Math.ceil(peak*(4-level)/4),y=top+plotH*level/4;
+      const value=axisMax*(4-level)/4,y=top+plotH*level/4;
       content+=`<line x1="${left}" y1="${y}" x2="${W-right}" y2="${y}" class="connections-grid-line"/><text x="${left-8}" y="${y+4}" text-anchor="end" class="connections-axis-label">${value}</text>`;
     }
     const bars=Array.from({length:count},(_,index)=>{
       const row=rows[index]||{},x=left+groupW*index,center=x+groupW/2,isAvailable=row.available===true,value=isAvailable?Math.max(0,Number(row.peak_sessions)||0):0,status=!isAvailable?'missing':value>0?'active':'zero';
-      const barHeight=isAvailable?(peak?Math.max(value?4:0,(value/Math.max(peak,1))*plotH):0):0,y=top+plotH-barHeight;
+      const barHeight=isAvailable?(value?Math.max(5,(value/axisMax)*plotH):5):3,y=top+plotH-barHeight;
       const date=new Date(row.start_time||row.time||Date.now()),label=range==='24h'?date.toLocaleTimeString(locale,{hour:'2-digit',hour12:false}):date.toLocaleDateString(locale,{day:'2-digit',month:'short'});
       const period=range==='24h'?date.toLocaleString(locale,{weekday:'long',day:'numeric',month:'long',hour:'2-digit'}):date.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       const average=row.average_sessions==null?'—':Number(row.average_sessions).toLocaleString(locale,{maximumFractionDigits:1});
