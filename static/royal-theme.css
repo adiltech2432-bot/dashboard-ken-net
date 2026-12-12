@@ -584,7 +584,11 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
 }
 @media(max-width:850px){
   #app:not([hidden])>.main-area{border-radius:0!important;background:transparent!important;box-shadow:none!important}
-  #page-overview .traffic-panel,#page-overview .connections-panel,#page-overview .resources-panel,#page-overview .activity-panel,#page-overview .alerts-panel{grid-column:1!important;grid-row:auto!important}
+  #page-overview .traffic-panel{grid-column:1!important;grid-row:1!important}
+  #page-overview .connections-panel{grid-column:1!important;grid-row:2!important}
+  #page-overview .resources-panel{grid-column:1!important;grid-row:3!important}
+  #page-overview .activity-panel{grid-column:1!important;grid-row:4!important}
+  #page-overview .alerts-panel{grid-column:1!important;grid-row:5!important}
 }
 @media(min-width:851px){
   html[dir="ltr"] #app:not([hidden])>.main-area{margin:14px 0 14px 250px!important;border-right:1px solid #e7def3!important;border-left:0!important;border-radius:0 28px 28px 0!important}
