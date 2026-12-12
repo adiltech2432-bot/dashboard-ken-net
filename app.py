@@ -66,7 +66,7 @@ METRICS_COMPACT_INTERVAL = 24 * 60 * 60
 _cache_lock = threading.Lock()
 _metrics_cache_lock = threading.Lock()
 _metrics_cache_signature: tuple[str, int, int, int] | None = None
-_metrics_cache_rows: tuple[tuple[float, int, int, float, float], ...] = ()
+_metrics_cache_rows: tuple[tuple[float, int, int, float, float, int | None], ...] = ()
 _last_seen_lock = threading.RLock()
 _last_seen_cache: dict[str, str] | None = None
 _overview_cache: tuple[float, dict] | None = None
@@ -237,7 +237,15 @@ def _persist_sample(row: dict) -> None:
 def _metrics_worker() -> None:
     while True:
         try:
-            _persist_sample(_sample_metrics())
+            sample = _sample_metrics()
+            try:
+                active = [account for account in _all_accounts() if account["status"] == "ACTIVE"]
+                sample["online_available"] = all(account.get("connections") is not None for account in active)
+                sample["online_sessions"] = _connected_session_count(active) if sample["online_available"] else None
+            except Exception:
+                sample["online_available"] = False
+                sample["online_sessions"] = None
+            _persist_sample(sample)
         except (OSError, ValueError, IndexError, KeyError):
             pass
         time.sleep(60)
@@ -539,17 +547,30 @@ def _account_alerts(accounts: list[dict]) -> list[dict]:
     return alerts
 
 
-def _metrics(range_name: str) -> dict:
+def _metrics(range_name: str, online_range: str | None = None) -> dict:
     bucket_count, bucket_seconds = {"24h": (24, 3600), "7d": (7, 86400), "30d": (30, 86400)}.get(range_name, (0, 0))
     if not bucket_count:
         raise ValueError("نطاق الرسم غير صالح")
     now = time.time()
-    if range_name == "24h":
-        cutoff = now - bucket_count * bucket_seconds
-    else:
+    online_range = online_range or range_name
+    online_count, online_seconds = {"24h": (24, 3600), "30d": (30, 86400)}.get(online_range, (0, 0))
+    if not online_count:
+        raise ValueError("نطاق إحصائيات المتصلين غير صالح")
+
+    def range_cutoff(name: str, count: int, seconds: int) -> float:
+        if name == "24h":
+            return now - count * seconds
         local_now = dt.datetime.fromtimestamp(now).astimezone()
-        next_midnight = (local_now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1))
-        cutoff = (next_midnight - dt.timedelta(days=bucket_count)).timestamp()
+        next_midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
+        return (next_midnight - dt.timedelta(days=count)).timestamp()
+
+    cutoff = range_cutoff(range_name, bucket_count, bucket_seconds)
+    if online_range == "24h":
+        # Use calendar-hour buckets so every column has an unambiguous hour
+        # label (the current hour is naturally partial).
+        online_cutoff = (int(now // online_seconds) - online_count + 1) * online_seconds
+    else:
+        online_cutoff = range_cutoff(online_range, online_count, online_seconds)
     cache_key = str(METRICS_PATH)
     with _metrics_cache_lock:
         try:
@@ -580,7 +601,12 @@ def _metrics(range_name: str) -> dict:
                                 tx_bytes = max(0, int(float(item.get("tx_rate", 0)) * 60))
                         rx_rate = max(0.0, float(item.get("rx_rate", 0)))
                         tx_rate = max(0.0, float(item.get("tx_rate", 0)))
-                        parsed.append((timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate))
+                        online_value = item.get("online_sessions")
+                        online_sessions = (max(0, int(online_value))
+                                           if item.get("online_available") is True and
+                                           isinstance(online_value, (int, float)) and not isinstance(online_value, bool)
+                                           else None)
+                        parsed.append((timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate, online_sessions))
                         previous = (timestamp, item)
                     except (ValueError, KeyError, TypeError):
                         continue
@@ -597,10 +623,17 @@ def _metrics(range_name: str) -> dict:
                 "rx_bytes": 0, "tx_bytes": 0, "rx_peak_mbps": 0.0, "tx_peak_mbps": 0.0,
                 "sample_count": 0, "available": False}
                for index in range(bucket_count)]
+    online_buckets = [{"start_time": dt.datetime.fromtimestamp(online_cutoff + index * online_seconds).astimezone().isoformat(),
+                       "time": dt.datetime.fromtimestamp(online_cutoff + (index + 1) * online_seconds).astimezone().isoformat(),
+                       "peak_sessions": 0, "session_total": 0, "sample_count": 0, "reading_count": 0, "available": False}
+                      for index in range(online_count)]
     retention_start = None
-    window_start = bisect_left(metric_rows, (cutoff,))
-    for timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate in metric_rows[window_start:]:
-        index = int((timestamp - cutoff) // bucket_seconds)
+    window_start = bisect_left(metric_rows, (min(cutoff, online_cutoff),))
+    for timestamp, rx_bytes, tx_bytes, rx_rate, tx_rate, online_sessions in metric_rows[window_start:]:
+        if timestamp >= cutoff:
+            index = int((timestamp - cutoff) // bucket_seconds)
+        else:
+            index = -1
         if 0 <= index < bucket_count:
             if retention_start is None:
                 retention_start = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).isoformat()
@@ -611,8 +644,26 @@ def _metrics(range_name: str) -> dict:
             bucket["tx_peak_mbps"] = max(bucket["tx_peak_mbps"], tx_rate * 8 / 1_000_000)
             bucket["sample_count"] += 1
             bucket["available"] = True
+        if timestamp >= online_cutoff:
+            online_index = int((timestamp - online_cutoff) // online_seconds)
+        else:
+            online_index = -1
+        if 0 <= online_index < online_count:
+            online_bucket = online_buckets[online_index]
+            online_bucket["reading_count"] += 1
+            if online_sessions is not None:
+                online_bucket["session_total"] += online_sessions
+                online_bucket["peak_sessions"] = max(online_bucket["peak_sessions"], online_sessions)
+                online_bucket["sample_count"] += 1
+                online_bucket["available"] = True
+
+    for online_bucket in online_buckets:
+        count = online_bucket.pop("sample_count")
+        online_bucket["sample_count"] = count
+        online_bucket["average_sessions"] = round(online_bucket.pop("session_total") / count, 1) if count else None
 
     return {"range": range_name, "samples": buckets,
+            "online_range": online_range, "online_samples": online_buckets,
             "retention_starts": retention_start,
             "sample_interval_seconds": 60, "bucket_interval_seconds": bucket_seconds}
 
@@ -994,8 +1045,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         raise ValueError("مسار الحساب غير صالح")
                     self._send(_account_detail(parts[0], parts[1]))
                 elif path == "/api/metrics":
-                    range_name = parse_qs(urlparse(self.path).query).get("range", ["24h"])[0]
-                    self._send(_metrics(range_name))
+                    params = parse_qs(urlparse(self.path).query)
+                    range_name = params.get("range", ["24h"])[0]
+                    online_range = params.get("online_range", ["24h"])[0]
+                    self._send(_metrics(range_name, online_range))
                 elif path == "/api/events":
                     self._send({"events": list(reversed(_read_events()))[:100]})
                 elif path == "/api/settings":

@@ -11,8 +11,9 @@
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261207-4">
   <link rel="stylesheet" href="/dashboard/sidebar-royal.css?v=20261208-1">
   <link rel="stylesheet" href="/dashboard/resources-card.css?v=20261212-9">
-  <script src="/dashboard/i18n.js?v=20261207-1" defer></script>
-  <script src="/dashboard/app.js?v=20261212-9" defer></script>
+  <link rel="stylesheet" href="/dashboard/connections-chart.css?v=20261212-2">
+  <script src="/dashboard/i18n.js?v=20261212-2" defer></script>
+  <script src="/dashboard/app.js?v=20261212-10" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -108,6 +109,26 @@
             <div class="chart-legend"><span><i class="legend-dot down"></i> تنزيل</span><span><i class="legend-dot up"></i> رفع</span><small id="traffic-period">يتم جمع البيانات من وقت تثبيت اللوحة</small></div>
             <div class="chart-wrap"><svg id="traffic-chart" viewBox="0 0 760 250" preserveAspectRatio="none" direction="ltr" role="group" aria-label="رسم استهلاك البيانات للشبكة"></svg><div id="traffic-tooltip" class="traffic-tooltip" role="dialog" aria-label="إحصائيات الفترة المحددة" hidden></div></div>
             <div class="traffic-totals"><div><small id="traffic-down-label">إجمالي التنزيل · 24 ساعة</small><b id="traffic-down">—</b></div><div><small id="traffic-up-label">إجمالي الرفع · 24 ساعة</small><b id="traffic-up">—</b></div><div><small>مدة الاحتفاظ</small><b>30 يومًا</b></div></div>
+          </article>
+          <article class="panel connections-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">نشاط الاتصالات</p><h2>إجمالي المتصلين حسب الفترة</h2></div>
+              <div class="range-switch connections-range" role="group" aria-label="فترة إحصائيات المتصلين">
+                <button type="button" data-online-range="24h" class="selected" aria-pressed="true">24 ساعة</button>
+                <button type="button" data-online-range="30d" aria-pressed="false">30 يومًا</button>
+              </div>
+            </div>
+            <div class="connections-summary">
+              <div><span class="connections-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20z"/><circle cx="18" cy="7" r="2.5"/><path d="M17 13a4 4 0 0 1 3.5 4v1.5"/></svg></span><span><small>أعلى عدد جلسات متزامنة</small><b id="connections-period-peak">—</b></span></div>
+              <small id="connections-range-note">قراءة دقيقة من جلسات الاتصال الفعلية</small>
+            </div>
+            <div class="connections-legend" aria-label="دليل ألوان الرسم">
+              <span><i class="is-active"></i> وُجد اتصال</span><span><i class="is-zero"></i> لم يُرصد اتصال</span><span><i class="is-missing"></i> لا توجد بيانات</span>
+            </div>
+            <div class="connections-chart-scroll" role="region" aria-label="رسم أعمدة المتصلين؛ يمكن التمرير أفقيًا على الهاتف" tabindex="0">
+              <svg id="connections-chart" viewBox="0 0 760 250" role="group" aria-label="عدد جلسات الاتصال المتزامنة حسب الساعة أو اليوم"></svg>
+            </div>
+            <div id="connections-period-detail" class="connections-period-detail" aria-live="polite"><span>اختر عمودًا لعرض تفاصيل الفترة</span></div>
           </article>
           <article class="panel activity-panel">
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
