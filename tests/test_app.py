@@ -91,13 +91,17 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn('server_start = text.rfind("server {", 0, match.start())', script)
         self.assertIn('"location ^~ /dashboard/" not in text[server_start:match.start()]', script)
 
-    def test_live_metrics_polling_stops_when_session_expires(self):
+    def test_dashboard_refresh_is_throttled_to_30_seconds(self):
         source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("state.csrf='';state.ready=false;$('#app').hidden=true", source)
-        self.assertIn("if(!state.csrf||$('#app').hidden||document.hidden||state.page!=='overview')return;state.liveTimer", source)
-        self.assertIn("!document.hidden&&state.page==='overview')scheduleLiveRefresh(1000)", source)
+        self.assertIn("setInterval(()=>refreshCurrent(),30000)", source)
+        self.assertNotIn("scheduleLiveRefresh", source)
         self.assertIn("if(document.hidden)return;if(state.csrf&&!$('#app').hidden)", source)
         self.assertIn("async function refreshCurrent(manual=false){try{if(state.page==='overview'){await loadOverview();await loadTraffic()}", source)
+
+    def test_connected_card_counts_sessions_not_accounts(self):
+        active = [{"connections": 3}, {"connections": 0}, {"connections": None}, {"connections": 2}]
+        self.assertEqual(app._connected_session_count(active), 5)
 
     def test_installer_prompts_for_primary_domain_and_checks_tls_certificate(self):
         script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
@@ -371,7 +375,7 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(sum(row["rx_bytes"] for row in result["samples"]), 1999)
         self.assertEqual(sum(row["tx_bytes"] for row in result["samples"]), 3998)
 
-    def test_metrics_exposes_all_hourly_buckets_for_each_range(self):
+    def test_metrics_uses_hourly_and_daily_buckets_for_selected_range(self):
         now = app.dt.datetime.now(app.dt.timezone.utc).replace(microsecond=0)
         samples = []
         for index in range(721):
@@ -381,12 +385,13 @@ class DashboardSecurityTests(unittest.TestCase):
         self.data.mkdir(parents=True, exist_ok=True)
         self.metrics.write_text("\n".join(json.dumps(row) for row in samples) + "\n", encoding="utf-8")
         with patch.object(app.time, "time", return_value=now.timestamp()):
-            for name, hours in (("24h", 24), ("7d", 168), ("30d", 720)):
+            for name, expected_count, expected_interval in (("24h", 24, 3600), ("7d", 7, 86400), ("30d", 30, 86400)):
                 result = app._metrics(name)
-                self.assertEqual(len(result["samples"]), hours)
+                self.assertEqual(len(result["samples"]), expected_count)
+                self.assertEqual(result["bucket_interval_seconds"], expected_interval)
                 self.assertTrue(all(row["available"] for row in result["samples"]))
-                self.assertEqual(sum(row["rx_bytes"] for row in result["samples"]), hours * 100)
-                self.assertEqual(sum(row["tx_bytes"] for row in result["samples"]), hours * 200)
+                self.assertGreater(sum(row["rx_bytes"] for row in result["samples"]), 0)
+                self.assertGreater(sum(row["tx_bytes"] for row in result["samples"]), 0)
 
     def test_metrics_file_is_parsed_once_until_it_changes(self):
         now = app.dt.datetime.now(app.dt.timezone.utc)

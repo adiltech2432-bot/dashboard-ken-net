@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#f5f2ff">
   <title>K E N - N E T | إدارة الخادم</title>
   <link rel="icon" href="/dashboard/ken-net-symbol.png?v=20261203-7" type="image/png">
-  <link rel="stylesheet" href="/dashboard/styles.css?v=20261212-1">
+  <link rel="stylesheet" href="/dashboard/styles.css?v=20261212-2">
   <link rel="stylesheet" href="/dashboard/royal-theme.css?v=20261206-6">
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261207-4">
   <link rel="stylesheet" href="/dashboard/sidebar-royal.css?v=20261208-1">
   <script src="/dashboard/i18n.js?v=20261207-1" defer></script>
-  <script src="/dashboard/app.js?v=20261212-1" defer></script>
+  <script src="/dashboard/app.js?v=20261212-2" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -90,7 +90,7 @@
         </div>
         <div class="metric-grid" id="metric-grid" aria-live="polite">
           <a class="metric-card cyan" href="#accounts" aria-label="عرض جميع الحسابات"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5A5.5 5.5 0 0 1 9 12a5.5 5.5 0 0 1 5.5 5.5V19zM16 5.5a3 3 0 0 0 0 5.8M17 13a4.2 4.2 0 0 1 3.5 4.2V19h-4"/></svg></span><div class="metric-head"><span>إجمالي الحسابات</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-foot">عرض وإدارة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
-          <a class="metric-card green" href="#accounts?status=online" aria-label="عرض الحسابات المتصلة"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصل الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">عرض الحسابات المتصلة</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
+          <a class="metric-card green" href="#accounts?status=online" aria-label="عرض الجلسات المتصلة"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.2"/><path d="M3.5 20v-1.7A6.5 6.5 0 0 1 10 11.8a6.5 6.5 0 0 1 6.5 6.5V20z"/><circle cx="19" cy="6" r="2.5" class="icon-status"/></svg></span><div class="metric-head"><span>متصل الآن</span></div><div class="metric-value" id="metric-online">—</div><div class="metric-foot">إجمالي جلسات الاتصال النشطة</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
           <a class="metric-card amber" href="#accounts?status=expiring" aria-label="عرض الحسابات القريبة من الانتهاء"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2M5 4 3 6M19 4l2 2"/></svg></span><div class="metric-head"><span>تنتهي قريبًا</span></div><div class="metric-value" id="metric-expiring">—</div><div class="metric-foot">مراجعة مدة الحسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">›</span></a>
           <a class="metric-card rose" href="#accounts?status=expired" aria-label="عرض الحسابات المنتهية"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="metric-head"><span>منتهية الصلاحية</span></div><div class="metric-value" id="metric-expired">—</div><div class="metric-foot" id="metric-expired-foot">ليست هناك حسابات</div><span class="metric-glow"></span><span class="metric-arrow" aria-hidden="true">×</span></a>
         </div>

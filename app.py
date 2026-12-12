@@ -436,7 +436,9 @@ def _overview(force: bool = False) -> dict:
     state = services.state()
     accounts = _all_accounts()
     active = [x for x in accounts if x["status"] == "ACTIVE"]
-    online = sum(x.get("connections") is not None and x["connections"] > 0 for x in active)
+    # Count live client sessions rather than accounts that have at least one
+    # connection. A single account may have multiple simultaneous sessions.
+    online = _connected_session_count(active)
     expired = sum(x["status"] == "EXPIRED" for x in accounts)
     expiring = sum(x["status"] == "ACTIVE" and x.get("days_remaining") is not None and x["days_remaining"] <= 3 for x in accounts)
     cpu_text, _, _ = panel._system_metrics()
@@ -456,6 +458,11 @@ def _overview(force: bool = False) -> dict:
     with _cache_lock:
         _overview_cache = (time.monotonic(), payload)
     return payload
+
+
+def _connected_session_count(active_accounts: list[dict]) -> int:
+    """Count measured active client sessions, including multiple sessions per account."""
+    return sum(max(0, int(account.get("connections") or 0)) for account in active_accounts)
 
 
 def _live_metrics() -> dict:
@@ -533,11 +540,16 @@ def _account_alerts(accounts: list[dict]) -> list[dict]:
 
 
 def _metrics(range_name: str) -> dict:
-    hours = {"24h": 24, "7d": 168, "30d": 720}.get(range_name)
-    if not hours:
+    bucket_count, bucket_seconds = {"24h": (24, 3600), "7d": (7, 86400), "30d": (30, 86400)}.get(range_name, (0, 0))
+    if not bucket_count:
         raise ValueError("نطاق الرسم غير صالح")
     now = time.time()
-    cutoff = now - hours * 3600
+    if range_name == "24h":
+        cutoff = now - bucket_count * bucket_seconds
+    else:
+        local_now = dt.datetime.fromtimestamp(now).astimezone()
+        next_midnight = (local_now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1))
+        cutoff = (next_midnight - dt.timedelta(days=bucket_count)).timestamp()
     cache_key = str(METRICS_PATH)
     with _metrics_cache_lock:
         try:
@@ -576,18 +588,17 @@ def _metrics(range_name: str) -> dict:
             _metrics_cache_signature = signature
         metric_rows = _metrics_cache_rows
 
-    # Keep minute samples cached, but send a complete hourly series for the
-    # selected window. This preserves all retained history while avoiding
-    # reparsing the JSONL file on every chart refresh.
-    buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * 3600, dt.timezone.utc).isoformat(),
-                "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * 3600, dt.timezone.utc).isoformat(),
+    # Keep every minute sample in the cache, then aggregate to the display
+    # resolution: hourly for 24h and one calendar-day bucket for 7d/30d.
+    buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * bucket_seconds).astimezone().isoformat(),
+                "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * bucket_seconds).astimezone().isoformat(),
                 "rx_bytes": 0, "tx_bytes": 0, "sample_count": 0, "available": False}
-               for index in range(hours)]
+               for index in range(bucket_count)]
     retention_start = None
     window_start = bisect_left(metric_rows, (cutoff,))
     for timestamp, rx_bytes, tx_bytes in metric_rows[window_start:]:
-        index = int((timestamp - cutoff) // 3600)
-        if 0 <= index < hours:
+        index = int((timestamp - cutoff) // bucket_seconds)
+        if 0 <= index < bucket_count:
             if retention_start is None:
                 retention_start = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).isoformat()
             bucket = buckets[index]
@@ -598,7 +609,7 @@ def _metrics(range_name: str) -> dict:
 
     return {"range": range_name, "samples": buckets,
             "retention_starts": retention_start,
-            "sample_interval_seconds": 60, "bucket_interval_seconds": 3600}
+            "sample_interval_seconds": 60, "bucket_interval_seconds": bucket_seconds}
 
 
 def _account_detail(protocol: str, username: str) -> dict:

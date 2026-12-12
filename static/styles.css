@@ -819,3 +819,8 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .account-pagination .button{min-height:34px;padding:6px 13px}
 .account-pagination .button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:580px){.account-pagination{justify-content:space-between;padding-inline:12px}}
+.traffic-bar{stroke:none;opacity:.94;transition:opacity .16s ease,filter .16s ease;cursor:help}
+.traffic-bar.download{fill:url(#bar-download)}
+.traffic-bar.upload{fill:url(#bar-upload)}
+.traffic-bar:hover{opacity:1;filter:drop-shadow(0 2px 5px #6746dc55)}
+.chart-wrap{overflow:hidden;border-radius:12px}
