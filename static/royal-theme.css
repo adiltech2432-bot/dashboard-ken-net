@@ -573,10 +573,10 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
     gap:14px!important;
   }
   #page-overview .traffic-panel{grid-column:1/-1!important;grid-row:1!important;min-width:0!important}
-  #page-overview .connections-panel{grid-column:1!important;grid-row:2!important;min-width:0!important}
-  #page-overview .resources-panel{grid-column:2!important;grid-row:2!important;min-width:0!important}
-  #page-overview .activity-panel{grid-column:1!important;grid-row:3!important;align-self:stretch!important;min-width:0!important}
-  #page-overview .alerts-panel{grid-column:2!important;grid-row:3!important;align-self:stretch!important;min-width:0!important}
+  #page-overview .connections-panel{grid-column:1/-1!important;grid-row:2!important;min-width:0!important}
+  #page-overview .resources-panel{grid-column:1/-1!important;grid-row:3!important;min-width:0!important}
+  #page-overview .activity-panel{grid-column:1!important;grid-row:4!important;align-self:stretch!important;min-width:0!important}
+  #page-overview .alerts-panel{grid-column:2!important;grid-row:4!important;align-self:stretch!important;min-width:0!important}
 }
 @media(min-width:851px) and (max-width:1250px){
   #app:not([hidden])>.main-area{width:calc(100% - 224px)!important;margin-right:224px!important;padding-inline:17px!important}
