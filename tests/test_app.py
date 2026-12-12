@@ -106,10 +106,12 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn("#page-overview .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}", styles)
         self.assertIn("#page-overview .traffic-live{grid-template-columns:repeat(2,minmax(0,1fr))!important", styles)
         self.assertIn("left=82,right=14", script)
+        self.assertIn("groupInset=Math.min(5,groupWidth*.16)", script)
         self.assertIn("const tick=rows.map((row,index)=>", script)
         self.assertIn("data-traffic-index=\"${index}\"", script)
         self.assertIn("function showTrafficTooltip(index,anchor)", script)
         self.assertIn("id=\"traffic-tooltip\"", (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('preserveAspectRatio="none"', (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8"))
         self.assertIn(".traffic-tooltip{position:absolute", styles)
 
     def test_connected_card_counts_sessions_not_accounts(self):

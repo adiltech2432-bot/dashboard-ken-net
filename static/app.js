@@ -72,7 +72,7 @@
       return;
     }
     const max=Math.max(1,...rows.filter(row=>row.available).flatMap(row=>[Number(row.rx_bytes||0),Number(row.tx_bytes||0)]));
-    const groupWidth=w/rows.length,barGap=Math.min(4,groupWidth*.12),barWidth=Math.max(1,Math.min(13,(groupWidth-barGap*3)/2));
+    const groupWidth=w/rows.length,barGap=Math.min(4,groupWidth*.1),groupInset=Math.min(5,groupWidth*.16),barWidth=Math.max(1,Math.min(13,(groupWidth-groupInset*2-barGap)/2));
     const y=value=>top+h-(value/max)*h;
     let grid='';
     for(let j=0;j<=4;j++){
