@@ -26,8 +26,14 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parent
+try:
+    DASHBOARD_TIME_ZONE = ZoneInfo("Africa/Casablanca")
+except ZoneInfoNotFoundError:
+    # Windows development environments may not include the IANA timezone DB.
+    DASHBOARD_TIME_ZONE = dt.timezone(dt.timedelta(hours=1), name="Africa/Casablanca")
 CORE_PATH = Path(os.environ.get("KENNET_CORE_PATH", "/opt/kennet-panel"))
 if not (CORE_PATH / "services_manager.py").is_file():
     CORE_PATH = ROOT.parent
@@ -560,7 +566,7 @@ def _metrics(range_name: str, online_range: str | None = None) -> dict:
     def range_cutoff(name: str, count: int, seconds: int) -> float:
         if name == "24h":
             return now - count * seconds
-        local_now = dt.datetime.fromtimestamp(now).astimezone()
+        local_now = dt.datetime.fromtimestamp(now, DASHBOARD_TIME_ZONE)
         next_midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
         return (next_midnight - dt.timedelta(days=count)).timestamp()
 
@@ -568,7 +574,9 @@ def _metrics(range_name: str, online_range: str | None = None) -> dict:
     if online_range == "24h":
         # Use calendar-hour buckets so every column has an unambiguous hour
         # label (the current hour is naturally partial).
-        online_cutoff = (int(now // online_seconds) - online_count + 1) * online_seconds
+        local_now = dt.datetime.fromtimestamp(now, DASHBOARD_TIME_ZONE)
+        current_hour = local_now.replace(minute=0, second=0, microsecond=0)
+        online_cutoff = (current_hour - dt.timedelta(hours=online_count - 1)).timestamp()
     else:
         online_cutoff = range_cutoff(online_range, online_count, online_seconds)
     cache_key = str(METRICS_PATH)
@@ -618,13 +626,13 @@ def _metrics(range_name: str, online_range: str | None = None) -> dict:
 
     # Keep every minute sample in the cache, then aggregate to the display
     # resolution: hourly for 24h and one calendar-day bucket for 7d/30d.
-    buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * bucket_seconds).astimezone().isoformat(),
-                "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * bucket_seconds).astimezone().isoformat(),
+    buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * bucket_seconds, DASHBOARD_TIME_ZONE).isoformat(),
+                "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * bucket_seconds, DASHBOARD_TIME_ZONE).isoformat(),
                 "rx_bytes": 0, "tx_bytes": 0, "rx_peak_mbps": 0.0, "tx_peak_mbps": 0.0,
                 "sample_count": 0, "available": False}
                for index in range(bucket_count)]
-    online_buckets = [{"start_time": dt.datetime.fromtimestamp(online_cutoff + index * online_seconds).astimezone().isoformat(),
-                       "time": dt.datetime.fromtimestamp(online_cutoff + (index + 1) * online_seconds).astimezone().isoformat(),
+    online_buckets = [{"start_time": dt.datetime.fromtimestamp(online_cutoff + index * online_seconds, DASHBOARD_TIME_ZONE).isoformat(),
+                       "time": dt.datetime.fromtimestamp(online_cutoff + (index + 1) * online_seconds, DASHBOARD_TIME_ZONE).isoformat(),
                        "peak_sessions": 0, "session_total": 0, "sample_count": 0, "reading_count": 0, "available": False}
                       for index in range(online_count)]
     retention_start = None
