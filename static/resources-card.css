@@ -1,6 +1,7 @@
 /* Server telemetry card — refined hardware-console direction. */
 #page-overview .resources-panel{
   --resource-ink:#112b5c;--resource-muted:#62799c;--resource-blue:#087bff;
+  font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;
   display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;
   justify-items:stretch;gap:11px;min-width:0;min-height:0!important;padding:13px!important;
   container-name:resource-card;container-type:inline-size;
@@ -19,7 +20,7 @@
 #page-overview .resources-connect{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 10px;border:1px solid #a7f2d2;border-radius:999px;background:linear-gradient(135deg,#f1fff8,#d8ffeb);color:#087342;font-size:11px;font-weight:850;box-shadow:0 4px 14px #00d58b35;white-space:nowrap}
 #page-overview .resources-connect i{width:9px;height:9px;border-radius:50%;background:#00c875;box-shadow:0 0 0 4px #00c87521,0 0 13px #00c875a3}
 #page-overview .resources-connect svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#page-overview .resources-hero-title{order:1;min-width:0;text-align:right;direction:rtl;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif}
+#page-overview .resources-hero-title{order:1;flex:1;min-width:0;text-align:right;direction:rtl;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif}
 #page-overview .resources-hero-title .eyebrow{margin:0;color:#6c35cc!important;font-size:11px!important;font-weight:800!important;letter-spacing:0!important}
 #page-overview .resources-hero-title h2{margin:2px 0;color:#172d58!important;font-size:clamp(21px,2vw,26px)!important;font-weight:900;line-height:1.3;text-shadow:0 1px #fff}
 #page-overview .resources-hero-title small{color:#63799e;font-size:11px;font-weight:650;letter-spacing:0}
@@ -38,7 +39,7 @@
 #page-overview .resources-panel .resource-ring b{color:#112b5c!important;font-size:clamp(19px,1.7vw,25px)!important;font-weight:900!important;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 #page-overview .resources-panel .resource-caption{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ring-color)!important;font-size:12px!important;font-weight:850!important;white-space:nowrap}
 #page-overview .resources-panel .resource-caption svg{width:23px!important;height:23px!important;padding:4px;border:1px solid color-mix(in srgb,var(--ring-color) 18%,white);border-radius:8px;background:#ffffffb8;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#page-overview .resources-panel .resource-detail{min-height:15px;color:#425c81!important;font-size:10px!important;font-weight:700!important;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
+#page-overview .resources-panel .resource-detail{min-height:15px;color:#425c81!important;font-size:10px!important;font-weight:700!important;line-height:1.45;letter-spacing:0;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
 #page-overview .resources-panel .resource-line{position:relative;margin:0!important;padding:10px 13px!important;border:1px solid #cbdcf2!important;border-radius:14px;background:linear-gradient(105deg,#eff6ff,#fff 48%,#edf5ff);box-shadow:inset 0 1px #fff,0 5px 13px #214d8110}
 #page-overview .resources-panel .resource-line>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#174a8f!important;font-size:11px!important;font-weight:800}
 #page-overview .resources-panel .resource-line>div:first-child>span{display:flex;align-items:center;gap:8px;color:#174a8f}
