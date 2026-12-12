@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+from bisect import bisect_left
 import datetime as dt
+from collections import deque
 import hashlib
 import hmac
 import http.cookies
@@ -61,8 +63,10 @@ _last_cpu: tuple[int, int] | None = None
 _last_sample = 0.0
 _last_metrics_compact = 0.0
 METRICS_COMPACT_INTERVAL = 24 * 60 * 60
-METRICS_MAX_RESPONSE_SAMPLES = 1400
 _cache_lock = threading.Lock()
+_metrics_cache_lock = threading.Lock()
+_metrics_cache_signature: tuple[str, int, int, int] | None = None
+_metrics_cache_rows: tuple[tuple[float, int, int], ...] = ()
 _last_seen_lock = threading.RLock()
 _last_seen_cache: dict[str, str] | None = None
 _overview_cache: tuple[float, dict] | None = None
@@ -532,44 +536,69 @@ def _metrics(range_name: str) -> dict:
     hours = {"24h": 24, "7d": 168, "30d": 720}.get(range_name)
     if not hours:
         raise ValueError("نطاق الرسم غير صالح")
-    cutoff = time.time() - hours * 3600
-    rows = []
-    previous = None
-    if METRICS_PATH.exists():
-        for line in METRICS_PATH.read_text(encoding="utf-8").splitlines()[-50000:]:
+    now = time.time()
+    cutoff = now - hours * 3600
+    cache_key = str(METRICS_PATH)
+    with _metrics_cache_lock:
+        try:
+            stat = METRICS_PATH.stat()
+            signature = (cache_key, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        except OSError:
+            signature = (cache_key, 0, 0, 0)
+        global _metrics_cache_signature, _metrics_cache_rows
+        if signature != _metrics_cache_signature:
+            parsed = []
+            previous = None
             try:
-                row = json.loads(line)
-                timestamp = dt.datetime.fromisoformat(row["time"]).timestamp()
-                if timestamp >= cutoff:
-                    if previous is None:
-                        # The selected range may begin between stored samples.
-                        # Use the measured rate for one sample interval at its edge.
-                        row["rx_bytes"] = max(0, int(float(row.get("rx_rate", 0)) * 60))
-                        row["tx_bytes"] = max(0, int(float(row.get("tx_rate", 0)) * 60))
-                    else:
-                        elapsed = max(0.0, timestamp - previous["timestamp"])
-                        row["rx_bytes"] = max(0, int(row.get("rx_total", 0)) - int(previous["row"].get("rx_total", 0)))
-                        row["tx_bytes"] = max(0, int(row.get("tx_total", 0)) - int(previous["row"].get("tx_total", 0)))
-                        # Ignore implausible gaps rather than assigning a long
-                        # period of traffic to one chart bucket.
-                        if elapsed > 15 * 60:
-                            row["rx_bytes"] = max(0, int(float(row.get("rx_rate", 0)) * 60))
-                            row["tx_bytes"] = max(0, int(float(row.get("tx_rate", 0)) * 60))
-                    rows.append(row)
-                previous = {"timestamp": timestamp, "row": row}
-            except (ValueError, KeyError, TypeError):
-                continue
-    if len(rows) > METRICS_MAX_RESPONSE_SAMPLES:
-        bucket_size = (len(rows) + METRICS_MAX_RESPONSE_SAMPLES - 1) // METRICS_MAX_RESPONSE_SAMPLES
-        compacted = []
-        for start in range(0, len(rows), bucket_size):
-            group = rows[start:start + bucket_size]
-            compacted.append({"time": group[-1]["time"],
-                              "rx_bytes": sum(int(item.get("rx_bytes", 0)) for item in group),
-                              "tx_bytes": sum(int(item.get("tx_bytes", 0)) for item in group)})
-        rows = compacted
-    return {"range": range_name, "samples": rows, "retention_starts": rows[0]["time"] if rows else None,
-            "sample_interval_seconds": 60}
+                with METRICS_PATH.open("r", encoding="utf-8") as stream:
+                    lines = deque(stream, maxlen=50000)
+                for line in lines:
+                    try:
+                        item = json.loads(line)
+                        timestamp = dt.datetime.fromisoformat(item["time"]).timestamp()
+                        if previous is None:
+                            rx_bytes = max(0, int(float(item.get("rx_rate", 0)) * 60))
+                            tx_bytes = max(0, int(float(item.get("tx_rate", 0)) * 60))
+                        else:
+                            elapsed = max(0.0, timestamp - previous[0])
+                            rx_bytes = max(0, int(item.get("rx_total", 0)) - int(previous[1].get("rx_total", 0)))
+                            tx_bytes = max(0, int(item.get("tx_total", 0)) - int(previous[1].get("tx_total", 0)))
+                            if elapsed > 15 * 60:
+                                rx_bytes = max(0, int(float(item.get("rx_rate", 0)) * 60))
+                                tx_bytes = max(0, int(float(item.get("tx_rate", 0)) * 60))
+                        parsed.append((timestamp, rx_bytes, tx_bytes))
+                        previous = (timestamp, item)
+                    except (ValueError, KeyError, TypeError):
+                        continue
+            except OSError:
+                parsed = []
+            _metrics_cache_rows = tuple(parsed)
+            _metrics_cache_signature = signature
+        metric_rows = _metrics_cache_rows
+
+    # Keep minute samples cached, but send a complete hourly series for the
+    # selected window. This preserves all retained history while avoiding
+    # reparsing the JSONL file on every chart refresh.
+    buckets = [{"start_time": dt.datetime.fromtimestamp(cutoff + index * 3600, dt.timezone.utc).isoformat(),
+                "time": dt.datetime.fromtimestamp(cutoff + (index + 1) * 3600, dt.timezone.utc).isoformat(),
+                "rx_bytes": 0, "tx_bytes": 0, "sample_count": 0, "available": False}
+               for index in range(hours)]
+    retention_start = None
+    window_start = bisect_left(metric_rows, (cutoff,))
+    for timestamp, rx_bytes, tx_bytes in metric_rows[window_start:]:
+        index = int((timestamp - cutoff) // 3600)
+        if 0 <= index < hours:
+            if retention_start is None:
+                retention_start = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).isoformat()
+            bucket = buckets[index]
+            bucket["rx_bytes"] += rx_bytes
+            bucket["tx_bytes"] += tx_bytes
+            bucket["sample_count"] += 1
+            bucket["available"] = True
+
+    return {"range": range_name, "samples": buckets,
+            "retention_starts": retention_start,
+            "sample_interval_seconds": 60, "bucket_interval_seconds": 3600}
 
 
 def _account_detail(protocol: str, username: str) -> dict:

@@ -93,9 +93,11 @@ class DashboardSecurityTests(unittest.TestCase):
 
     def test_live_metrics_polling_stops_when_session_expires(self):
         source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("state.csrf='';$('#app').hidden=true", source)
-        self.assertIn("if(!state.csrf||$('#app').hidden)return;state.liveTimer", source)
-        self.assertIn("if(state.csrf&&!$('#app').hidden)scheduleLiveRefresh(1000)", source)
+        self.assertIn("state.csrf='';state.ready=false;$('#app').hidden=true", source)
+        self.assertIn("if(!state.csrf||$('#app').hidden||document.hidden||state.page!=='overview')return;state.liveTimer", source)
+        self.assertIn("!document.hidden&&state.page==='overview')scheduleLiveRefresh(1000)", source)
+        self.assertIn("if(document.hidden)return;if(state.csrf&&!$('#app').hidden)", source)
+        self.assertIn("async function refreshCurrent(manual=false){try{if(state.page==='overview'){await loadOverview();await loadTraffic()}", source)
 
     def test_installer_prompts_for_primary_domain_and_checks_tls_certificate(self):
         script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
@@ -354,7 +356,7 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(first_compaction, 100.0)
         self.assertEqual(app._last_metrics_compact, first_compaction)
 
-    def test_metrics_response_downsampling_preserves_transfer_totals(self):
+    def test_metrics_response_keeps_hourly_buckets_and_transfer_totals(self):
         now = app.dt.datetime.now(app.dt.timezone.utc)
         samples = []
         for index in range(2000):
@@ -364,9 +366,46 @@ class DashboardSecurityTests(unittest.TestCase):
         self.data.mkdir(parents=True, exist_ok=True)
         self.metrics.write_text("\n".join(json.dumps(row) for row in samples) + "\n", encoding="utf-8")
         result = app._metrics("24h")
-        self.assertLessEqual(len(result["samples"]), app.METRICS_MAX_RESPONSE_SAMPLES)
+        self.assertEqual(len(result["samples"]), 24)
+        self.assertEqual(result["bucket_interval_seconds"], 3600)
         self.assertEqual(sum(row["rx_bytes"] for row in result["samples"]), 1999)
         self.assertEqual(sum(row["tx_bytes"] for row in result["samples"]), 3998)
+
+    def test_metrics_exposes_all_hourly_buckets_for_each_range(self):
+        now = app.dt.datetime.now(app.dt.timezone.utc).replace(microsecond=0)
+        samples = []
+        for index in range(721):
+            timestamp = now - app.dt.timedelta(hours=720 - index)
+            samples.append({"time": timestamp.isoformat(), "rx_total": index * 100,
+                            "tx_total": index * 200, "rx_rate": 100 / 60, "tx_rate": 200 / 60})
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.metrics.write_text("\n".join(json.dumps(row) for row in samples) + "\n", encoding="utf-8")
+        with patch.object(app.time, "time", return_value=now.timestamp()):
+            for name, hours in (("24h", 24), ("7d", 168), ("30d", 720)):
+                result = app._metrics(name)
+                self.assertEqual(len(result["samples"]), hours)
+                self.assertTrue(all(row["available"] for row in result["samples"]))
+                self.assertEqual(sum(row["rx_bytes"] for row in result["samples"]), hours * 100)
+                self.assertEqual(sum(row["tx_bytes"] for row in result["samples"]), hours * 200)
+
+    def test_metrics_file_is_parsed_once_until_it_changes(self):
+        now = app.dt.datetime.now(app.dt.timezone.utc)
+        rows = [{"time": (now - app.dt.timedelta(minutes=offset)).isoformat(),
+                 "rx_total": offset, "tx_total": offset * 2, "rx_rate": 0, "tx_rate": 0}
+                for offset in (2, 1, 0)]
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.metrics.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+        original_loads = json.loads
+        with patch.object(app.json, "loads", wraps=original_loads) as loads:
+            app._metrics("24h")
+            first_count = loads.call_count
+            app._metrics("7d")
+            self.assertEqual(loads.call_count, first_count)
+            with self.metrics.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"time": (now + app.dt.timedelta(minutes=1)).isoformat(),
+                                         "rx_total": 4, "tx_total": 8, "rx_rate": 0, "tx_rate": 0}) + "\n")
+            app._metrics("30d")
+            self.assertGreater(loads.call_count, first_count)
 
     def test_account_list_pagination_filters_without_changing_protocol_data(self):
         accounts = [{"username": f"user_{index:03d}", "protocol": "ssh" if index % 2 == 0 else "trojan",
