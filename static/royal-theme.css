@@ -578,6 +578,11 @@ button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focu
   #page-overview .activity-panel{grid-column:1!important;grid-row:4!important;align-self:stretch!important;min-width:0!important}
   #page-overview .alerts-panel{grid-column:2!important;grid-row:4!important;align-self:stretch!important;min-width:0!important}
 }
+
+/* The overview API supplies the eight latest events; show the full set instead
+   of clipping it to a short, internally scrolling strip. */
+#page-overview .activity-panel .timeline{max-height:none!important;height:auto!important;overflow:visible!important;overscroll-behavior:auto!important}
+#page-overview .activity-panel .event-item{min-height:48px!important}
 @media(min-width:851px) and (max-width:1250px){
   #app:not([hidden])>.main-area{width:calc(100% - 224px)!important;margin-right:224px!important;padding-inline:17px!important}
   #page-overview .dashboard-grid{grid-template-columns:minmax(0,1.2fr) minmax(270px,.9fr)!important;gap:12px!important}
