@@ -1,7 +1,7 @@
 /* Server resources card: responsive blue-and-white monitoring layout. */
 #page-overview .resources-panel{
   --res-ink:#10265a;--res-muted:#687c9f;--res-blue:#087bff;--res-green:#00bd78;--res-purple:#963bff;
-  display:grid!important;grid-template-rows:auto auto auto auto;gap:12px;min-width:0;min-height:0!important;padding:12px!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;justify-items:stretch;gap:12px;min-width:0;min-height:0!important;padding:12px!important;
   overflow:hidden;border:1px solid #cfe1fb!important;border-radius:24px!important;
   background:linear-gradient(145deg,#fff 0%,#f5f9ff 55%,#edf5ff 100%)!important;
   box-shadow:inset 0 1px 0 #fff,0 12px 28px #2869b219,0 3px 8px #11396d0c!important;
@@ -16,7 +16,7 @@
 #page-overview .resources-hero-title h2{margin:2px 0 0;color:#102e73!important;font-size:clamp(18px,2vw,25px)!important;font-weight:900;line-height:1.25}
 #page-overview .resources-hero-title:after{content:"";display:block;width:92px;height:3px;margin:7px auto 0;border-radius:4px;background:linear-gradient(90deg,#8bdcff,#087bff,#8bdcff)}
 #page-overview .resources-hero-art{width:clamp(110px,20%,170px);height:72px;flex:0 0 auto;filter:drop-shadow(0 5px 9px #087bff2b)}
-#page-overview .resources-panel .resource-overview{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:stretch;min-width:0;margin:0!important;padding:0!important;direction:ltr}
+#page-overview .resources-panel .resource-overview{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:stretch;width:100%!important;max-width:none!important;min-width:0;margin:0!important;padding:0!important;direction:ltr}
 #page-overview .resources-panel .resource-meter{position:relative;display:grid;justify-items:center;align-content:center;gap:7px;min-width:0;min-height:166px;padding:12px 6px 10px;border:1px solid var(--tile-border);border-radius:22px;background:linear-gradient(145deg,var(--tile-start),var(--tile-end));box-shadow:inset 0 1px #ffffffd9,0 5px 13px var(--tile-shadow);text-align:center}
 #page-overview .resources-panel .disk-meter{--tile-start:#edfff8;--tile-end:#d9fff0;--tile-border:#a9f2d4;--tile-shadow:#08b87820;--ring-color:#00c981;background:linear-gradient(145deg,#effff9,#d9fff0)!important}
 #page-overview .resources-panel .ram-meter{--tile-start:#f1f8ff;--tile-end:#dcecff;--tile-border:#bdd8ff;--tile-shadow:#087bff1c;--ring-color:#087bff;background:linear-gradient(145deg,#f3f9ff,#dcecff)!important}
