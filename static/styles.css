@@ -826,7 +826,7 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .traffic-bar-group{cursor:pointer;outline:none}
 .traffic-bar-group:focus-visible .traffic-bar{stroke:#29133f;stroke-width:1.5;opacity:1}
 .traffic-bar-hit{fill:transparent;pointer-events:all}
-.chart-tick-label{font-size:10px;font-variant-numeric:tabular-nums}
+.chart-tick-label{font-size:12px;font-variant-numeric:tabular-nums}
 .chart-wrap{overflow:hidden;border-radius:12px}
 .traffic-tooltip{position:absolute;z-index:8;max-width:calc(100% - 16px);padding:12px 13px;border:1px solid #d6c4f7;border-radius:14px;background:linear-gradient(145deg,#fff 0%,#f8f4ff 100%);color:#261740;box-shadow:0 12px 32px #30105038,0 3px 8px #30105016;direction:rtl;pointer-events:auto}
 .traffic-tooltip[hidden]{display:none!important}
