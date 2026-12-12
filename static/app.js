@@ -79,7 +79,7 @@
       grid+=`<line x1="${left}" y1="${gy}" x2="${W-right}" y2="${gy}" class="chart-grid"/><text x="${left-8}" y="${gy+3}" text-anchor="end" class="chart-axis">${fmtBytes(axis)}</text>`;
     }
     const locale=window.KENNET_I18N?.locale()||'ar-MA';
-    const dayRange=range!=='24h',labelIndices=rows.map((_,i)=>i).filter(i=>!dayRange||rows.length<=7||i%5===0||i===rows.length-1),timeLabel=value=>dayRange?new Date(value).toLocaleDateString(locale,{day:'numeric',month:'short'}):new Date(value).toLocaleTimeString(locale,{hour:'2-digit'});
+    const dayRange=range!=='24h',labelStep=range==='24h'?4:range==='7d'?1:5,labelIndices=rows.map((_,i)=>i).filter(i=>i%labelStep===0||i===rows.length-1),timeLabel=value=>dayRange?new Date(value).toLocaleDateString(locale,{day:'numeric',month:'short'}):new Date(value).toLocaleTimeString(locale,{hour:'2-digit'});
     const tick=labelIndices.map(index=>`<text x="${left+groupWidth*(index+.5)}" y="${H-6}" text-anchor="middle" class="chart-axis">${timeLabel(rows[index].time)}</text>`).join('');
     const bars=rows.map((row,index)=>{
       if(!row.available)return '';

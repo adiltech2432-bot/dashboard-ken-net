@@ -824,3 +824,20 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
 .traffic-bar.upload{fill:url(#bar-upload)}
 .traffic-bar:hover{opacity:1;filter:drop-shadow(0 2px 5px #6746dc55)}
 .chart-wrap{overflow:hidden;border-radius:12px}
+/* Keep dashboard cards and their inner controls from colliding on tablet widths. */
+@media(max-width:1150px) and (min-width:851px){
+  #page-overview .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #page-overview .dashboard-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  #page-overview .traffic-panel .panel-heading{flex-wrap:wrap;row-gap:8px}
+  #page-overview .traffic-live{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  #page-overview .traffic-live-meter{min-width:0;padding:8px;gap:7px}
+  #page-overview .traffic-live-icon{width:29px;height:29px;flex-basis:29px}
+  #page-overview .traffic-live-copy{min-width:0}
+  #page-overview .traffic-live-copy small{font-size:8px;white-space:normal;line-height:1.3}
+  #page-overview .traffic-live-copy b{font-size:13px}
+  #page-overview .traffic-updated{grid-column:1/-1!important;justify-content:flex-start}
+  #page-overview .resources-panel .resource-ring{width:clamp(64px,7vw,80px)!important;height:clamp(64px,7vw,80px)!important}
+  #page-overview .resources-panel .resource-ring:before{inset:6px!important}
+  #page-overview .resources-panel .resource-caption{gap:4px!important;font-size:10px!important}
+  #page-overview .resources-panel .resource-caption svg{width:22px!important;height:22px!important;padding:3px!important}
+}

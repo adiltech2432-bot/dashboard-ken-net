@@ -99,6 +99,14 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertIn("if(document.hidden)return;if(state.csrf&&!$('#app').hidden)", source)
         self.assertIn("async function refreshCurrent(manual=false){try{if(state.page==='overview'){await loadOverview();await loadTraffic()}", source)
 
+    def test_dashboard_data_cards_have_tablet_overflow_rules(self):
+        styles = (Path(__file__).resolve().parents[1] / "static" / "styles.css").read_text(encoding="utf-8")
+        script = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("@media(max-width:1150px) and (min-width:851px)", styles)
+        self.assertIn("#page-overview .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}", styles)
+        self.assertIn("#page-overview .traffic-live{grid-template-columns:repeat(2,minmax(0,1fr))!important", styles)
+        self.assertIn("labelStep=range==='24h'?4:range==='7d'?1:5", script)
+
     def test_connected_card_counts_sessions_not_accounts(self):
         active = [{"connections": 3}, {"connections": 0}, {"connections": None}, {"connections": 2}]
         self.assertEqual(app._connected_session_count(active), 5)
