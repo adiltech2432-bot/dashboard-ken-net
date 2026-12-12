@@ -864,3 +864,25 @@ body:after{opacity:.52;background-size:113px 107px,159px 149px,197px 181px}
   #page-overview .resources-panel .resource-caption{gap:4px!important;font-size:10px!important}
   #page-overview .resources-panel .resource-caption svg{width:22px!important;height:22px!important;padding:3px!important}
 }
+
+/* Overview composition: traffic and resources first, full-width connections in
+   the middle, then recent events beside expiry alerts. */
+#page-overview .dashboard-grid{grid-template-columns:minmax(0,1.3fr) minmax(320px,.9fr)!important;grid-auto-flow:row;align-items:stretch;gap:14px}
+#page-overview .dashboard-column{display:contents}
+#page-overview .traffic-panel{grid-column:1;grid-row:1}
+#page-overview .resources-panel{grid-column:2;grid-row:1}
+#page-overview .connections-panel{grid-column:1/-1;grid-row:2;min-width:0}
+#page-overview .activity-panel{grid-column:1;grid-row:3;align-self:stretch}
+#page-overview .alerts-panel{grid-column:2;grid-row:3;align-self:stretch}
+@media(max-width:850px){
+  #page-overview .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #page-overview .traffic-panel{grid-column:1/-1;grid-row:auto}
+  #page-overview .resources-panel{grid-column:1/-1;grid-row:auto}
+  #page-overview .connections-panel{grid-column:1/-1;grid-row:auto}
+  #page-overview .activity-panel{grid-column:1;grid-row:auto}
+  #page-overview .alerts-panel{grid-column:2;grid-row:auto}
+}
+@media(max-width:580px){
+  #page-overview .dashboard-grid{grid-template-columns:minmax(0,1fr)!important}
+  #page-overview .traffic-panel,#page-overview .resources-panel,#page-overview .connections-panel,#page-overview .activity-panel,#page-overview .alerts-panel{grid-column:1;grid-row:auto}
+}

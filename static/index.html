@@ -11,9 +11,9 @@
   <link rel="stylesheet" href="/dashboard/welcome-banner-depth.css?v=20261207-4">
   <link rel="stylesheet" href="/dashboard/sidebar-royal.css?v=20261208-1">
   <link rel="stylesheet" href="/dashboard/resources-card.css?v=20261212-9">
-  <link rel="stylesheet" href="/dashboard/connections-chart.css?v=20261212-3">
+  <link rel="stylesheet" href="/dashboard/connections-chart.css?v=20261212-4">
   <script src="/dashboard/i18n.js?v=20261212-2" defer></script>
-  <script src="/dashboard/app.js?v=20261212-11" defer></script>
+  <script src="/dashboard/app.js?v=20261212-12" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-shell" hidden>
@@ -98,7 +98,6 @@
         </div>
 
         <div class="dashboard-grid">
-          <div class="dashboard-column primary-column">
           <article class="panel traffic-panel">
             <div class="panel-heading"><div><p class="eyebrow">حركة الشبكة</p><h2>استهلاك البيانات</h2></div><div class="range-switch" role="group" aria-label="الفترة الزمنية"><button data-range="24h" class="selected">24 ساعة</button><button data-range="7d">7 أيام</button><button data-range="30d">30 يومًا</button></div></div>
             <div class="traffic-live" aria-label="سرعة الشبكة الحالية">
@@ -134,8 +133,6 @@
             <div class="panel-heading"><div><p class="eyebrow">التغييرات الأخيرة</p><h2>آخر الأحداث</h2></div><button class="text-button" data-go="events">السجل الكامل <span>←</span></button></div>
             <div class="timeline" id="recent-events"></div>
           </article>
-          </div>
-          <div class="dashboard-column secondary-column">
           <article class="panel resources-panel">
             <div class="resources-hero">
               <span class="resources-connect"><i></i><span>متصل</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.4a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01"/></svg></span>
@@ -157,7 +154,6 @@
             <div class="panel-heading"><div><p class="eyebrow">متابعة الحسابات</p><h2>تنبيهات الصلاحية</h2></div><span class="alert-counter" id="alert-count">0</span></div>
             <div class="alert-list" id="alerts-list"></div>
           </article>
-          </div>
         </div>
         <footer class="page-footer"><span>KEN-NET • تحكم آمن في الخادم</span><span>آخر تحديث <b id="last-updated">—</b></span></footer>
       </section>

@@ -86,7 +86,7 @@
     const bars=Array.from({length:count},(_,index)=>{
       const row=rows[index]||{},x=left+groupW*index,center=x+groupW/2,isAvailable=row.available===true,value=isAvailable?Math.max(0,Number(row.peak_sessions)||0):0,status=!isAvailable?'missing':value>0?'active':'zero';
       const barHeight=isAvailable?(value?Math.max(5,(value/axisMax)*plotH):5):3,y=top+plotH-barHeight;
-      const date=new Date(row.start_time||row.time||Date.now()),label=range==='24h'?date.toLocaleTimeString(locale,{hour:'2-digit',hour12:false}):date.toLocaleDateString(locale,{day:'2-digit',month:'short'});
+      const date=new Date(row.start_time||row.time||Date.now()),label=range==='24h'?date.toLocaleTimeString(locale,{hour:'2-digit',hour12:false}):date.toLocaleDateString(locale,{day:'2-digit'});
       const period=range==='24h'?date.toLocaleString(locale,{weekday:'long',day:'numeric',month:'long',hour:'2-digit'}):date.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       const average=row.average_sessions==null?'—':Number(row.average_sessions).toLocaleString(locale,{maximumFractionDigits:1});
       const stateText=status==='missing'?'لا توجد بيانات موثوقة':status==='zero'?'لم يُرصد أي اتصال':'اتصالات مرصودة';
