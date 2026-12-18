@@ -31,7 +31,34 @@
   const fmtChartMetric = (value,range) => range==='24h'?fmtMbps(value):fmtBytes(value);
   const timeAgo = iso => {if(!iso)return '—';const ms=Date.now()-new Date(iso).getTime();if(!Number.isFinite(ms))return iso;const sec=Math.max(0,Math.floor(ms/1000));if(sec<60)return window.KENNET_I18N?.t('الآن')||'الآن';if(sec<3600)return window.KENNET_I18N?.t(`منذ ${Math.floor(sec/60)} د`)||`منذ ${Math.floor(sec/60)} د`;if(sec<86400)return window.KENNET_I18N?.t(`منذ ${Math.floor(sec/3600)} س`)||`منذ ${Math.floor(sec/3600)} س`;return formatDashboardDate(iso)};
   function toast(message, error=false){const box=$('#toast');box.textContent=message;box.classList.toggle('error',error);box.classList.add('show');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>box.classList.remove('show'),3800)}
-  async function api(path, options={}){const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};if(options.mutation)headers['X-CSRF-Token']=state.csrf;const request={credentials:'same-origin',...options,headers},safeRead=(request.method||'GET').toUpperCase()==='GET';let response,lastError;for(let attempt=0;attempt<(safeRead?4:1);attempt++){try{response=await fetch(`/dashboard${path}`,request);if(safeRead&&[502,503,504].includes(response.status)&&attempt<3){await response.body?.cancel();await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));continue}break}catch(error){lastError=error;if(!safeRead||attempt===3||error.name==='AbortError')throw error;await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)))}}if(!response){throw lastError||new Error('تعذر الاتصال بالخادم')}let data={};try{data=await response.json()}catch{}if(response.status===401&&path!=='/api/login'){showLogin();const error=new Error('انتهت الجلسة، سجل الدخول من جديد');error.status=response.status;throw error}if(!response.ok){const error=new Error(data.error||`تعذر تنفيذ الطلب (${response.status})`);error.status=response.status;throw error}return data}
+  async function api(path, options={}){
+    const {mutation=false,...fetchOptions}=options;
+    const headers={...(fetchOptions.body?{'Content-Type':'application/json'}:{}),...(fetchOptions.headers||{})};
+    if(mutation)headers['X-CSRF-Token']=state.csrf;
+    const request={credentials:'same-origin',...fetchOptions,headers};
+    const safeRead=(request.method||'GET').toUpperCase()==='GET';
+    let response,lastError;
+    for(let attempt=0;attempt<(safeRead?4:1);attempt++){
+      const controller=new AbortController();
+      let timedOut=false,timeoutId;
+      try{
+        const signal=request.signal||controller.signal;
+        if(!request.signal)timeoutId=window.setTimeout(()=>{timedOut=true;controller.abort()},safeRead?15000:45000);
+        response=await fetch(`/dashboard${path}`,{...request,signal});
+        if(safeRead&&[502,503,504].includes(response.status)&&attempt<3){await response.body?.cancel();await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));continue}
+        break
+      }catch(error){
+        lastError=error;
+        if(!safeRead||attempt===3||(error.name==='AbortError'&&!timedOut))throw error;
+        await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)))
+      }finally{if(timeoutId)window.clearTimeout(timeoutId)}
+    }
+    if(!response){throw lastError||new Error('تعذر الاتصال بالخادم')}
+    let data={};try{data=await response.json()}catch{}
+    if(response.status===401&&path!=='/api/login'){showLogin();const error=new Error('انتهت الجلسة، سجل الدخول من جديد');error.status=response.status;throw error}
+    if(!response.ok){const error=new Error(data.error||`تعذر تنفيذ الطلب (${response.status})`);error.status=response.status;throw error}
+    return data
+  }
   function showLogin(){clearInterval(state.refreshTimer);state.csrf='';state.ready=false;$('#app').hidden=true;$('#login-screen').hidden=false;setTimeout(()=>$('#login-password').focus(),50)}
   async function start(afterLogin=false){let session;try{session=await api('/api/session')}catch(error){showLogin();if(afterLogin)$('#login-error').textContent=error.status===401?'تعذر تثبيت جلسة الدخول بعد قبول كلمة المرور. أعد تحميل الصفحة وحاول مرة أخرى.':`تعذر التحقق من الجلسة: ${error.message}`;return false}state.csrf=session.csrf;$('#login-error').textContent='';$('#login-screen').hidden=true;$('#app').hidden=false;updateClock();if(!state.clockTimer)state.clockTimer=setInterval(updateClock,30000);setPage(location.hash.slice(1)||'overview');if(state.page==='overview'){try{await loadOverview();await loadTraffic()}catch(error){if(error.status===401){showLogin();if(afterLogin)$('#login-error').textContent='انتهت جلسة الدخول قبل فتح اللوحة. أعد تحميل الصفحة وحاول مرة أخرى.';return false}setServerStatus(false);toast(`تم تسجيل الدخول، لكن تعذر تحميل بيانات اللوحة: ${error.message}`,true)}}else setServerStatus(true);state.ready=true;clearInterval(state.refreshTimer);if(!document.hidden)state.refreshTimer=setInterval(()=>refreshCurrent(),30000);return true}
   async function login(event){event.preventDefault();const button=$('#login-form button');button.disabled=true;$('#login-error').textContent='';try{await api('/api/login',{method:'POST',body:JSON.stringify({password:$('#login-password').value})});await start(true)}catch(error){$('#login-error').textContent=error.message;$('#login-password').select()}finally{button.disabled=false}}

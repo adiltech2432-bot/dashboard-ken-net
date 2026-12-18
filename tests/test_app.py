@@ -100,6 +100,8 @@ class DashboardSecurityTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("state.csrf='';state.ready=false;$('#app').hidden=true", source)
         self.assertIn("setInterval(()=>refreshCurrent(),30000)", source)
+        self.assertIn("safeRead?15000:45000", source)
+        self.assertIn("error.name==='AbortError'&&!timedOut", source)
         self.assertNotIn("scheduleLiveRefresh", source)
         self.assertIn("if(document.hidden)return;if(state.csrf&&!$('#app').hidden)", source)
         self.assertIn("async function refreshCurrent(manual=false){try{if(state.page==='overview'){await loadOverview();await loadTraffic()}", source)
