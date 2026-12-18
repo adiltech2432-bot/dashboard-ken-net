@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 import types
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -195,18 +196,23 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_dashboard_static_route_is_available_without_auth(self):
         response = self.request("/")
         self.assertEqual(response.status, 200)
+        self.assertIn("no-store", response.headers.get("Cache-Control", ""))
         self.assertIn('dir="rtl"', response.read().decode())
         theme = self.request("/royal-theme.css")
         self.assertEqual(theme.status, 200)
+        self.assertIn("max-age=3600", theme.headers.get("Cache-Control", ""))
         self.assertIn("KEN-NET Royal Model 3", theme.read().decode())
         banner_css = self.request("/welcome-banner-depth.css")
         self.assertEqual(banner_css.status, 200)
         self.assertIn("aspect-ratio:3.6484/1", banner_css.read().decode())
-        banner_image = self.request("/welcome-banner-reference.png")
-        self.assertEqual(banner_image.status, 200)
-        self.assertTrue(banner_image.headers.get_content_type().startswith("image/png"))
+        compressed_banner = self.request("/welcome-banner-reference.webp")
+        self.assertEqual(compressed_banner.status, 200)
+        self.assertEqual(compressed_banner.headers.get_content_type(), "image/webp")
+        compressed_symbol = self.request("/ken-net-symbol.webp")
+        self.assertEqual(compressed_symbol.status, 200)
+        self.assertEqual(compressed_symbol.headers.get_content_type(), "image/webp")
         for asset in (
-            "/sidebar-royal.css", "/sidebar-brand.png", "/sidebar-icon-home.png",
+            "/sidebar-royal.css", "/sidebar-brand.webp", "/sidebar-icon-home.png",
             "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
             "/sidebar-system-shield.png", "/sidebar-online-indicator.png", "/sidebar-vip-crown.png",
         ):
@@ -216,6 +222,61 @@ class DashboardSecurityTests(unittest.TestCase):
         sidebar_css = self.request("/sidebar-royal.css").read().decode()
         self.assertIn("width:calc(100% - 250px)", sidebar_css)
         self.assertIn("width:calc(100% - 224px)", sidebar_css)
+
+    def test_health_probe_is_public_minimal_and_checks_data_directory(self):
+        self.data.mkdir(parents=True)
+        response = self.request("/healthz")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read()), {"status": "ok"})
+
+    def test_account_page_caps_page_size_at_twenty_and_projects_list_fields(self):
+        accounts = [{"username": f"user_{index:03d}", "protocol": "ssh", "protocol_label": "SSH",
+                     "status": "ACTIVE", "connections": 0, "days_remaining": 30, "disabled": False,
+                     "secret": "should-not-be-returned"} for index in range(25)]
+        result = app._account_page(accounts, {"page_size": ["100"]})
+        self.assertEqual(result["page_size"], 20)
+        self.assertEqual(len(result["accounts"]), 20)
+        self.assertNotIn("disabled", result["accounts"][0])
+        self.assertNotIn("secret", result["accounts"][0])
+
+    def test_wireguard_status_uses_one_interface_snapshot_for_many_peers(self):
+        class FakeServices:
+            @staticmethod
+            def state():
+                return {"accounts": {}}
+
+            @staticmethod
+            def active_connections(_protocol):
+                return {}
+
+        class FakeWireGuard:
+            @staticmethod
+            def list_peers():
+                return {f"peer_{i:03d}": {"interface": "wg0", "public_key": f"key{i}",
+                                            "expires_at": "2099-01-01"} for i in range(20)}
+
+        class FakeDNSTT:
+            @staticmethod
+            def list_accounts():
+                return {}
+
+        class FakeOpenVPN:
+            @staticmethod
+            def connected_sessions():
+                return {}
+
+        dump = "private\tpublic\t51820\toff\n" + "".join(
+            f"key{i}\t(none)\t(none)\t0.0.0.0/0\t{int(time.time())}\t0\t0\toff\n" for i in range(20))
+        completed = __import__("subprocess").CompletedProcess([], 0, dump, "")
+        fake_modules = {"wireguard_manager": FakeWireGuard, "dnstt_manager": FakeDNSTT,
+                        "openvpn_manager": FakeOpenVPN}
+        with patch.object(app, "_modules", return_value=(FakeServices(), None)), \
+                patch.dict(sys.modules, fake_modules), \
+                patch.object(app.subprocess, "run", return_value=completed) as run:
+            records = app._load_all_accounts()
+        self.assertEqual(len(records), 20)
+        self.assertEqual(run.call_count, 1)
+        self.assertTrue(all(record["connections"] == 1 for record in records))
         html = self.request("/").read().decode()
         self.assertIn("sidebar-royal.css?v=20261208-1", html)
 

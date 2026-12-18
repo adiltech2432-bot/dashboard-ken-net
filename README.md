@@ -11,6 +11,8 @@ An independent Arabic-language web interface for managing an installed KEN-NET s
 - Create, view, renew, and delete SSH, UDP Custom, Xray (VLESS/VMess/Trojan/Shadowsocks), OpenVPN, WireGuard, and DNSTT accounts.
 - Account connection details and client profiles, available only to an authenticated administrator and excluded from request logs.
 - Local event log for sign-ins and administrative actions.
+- Request worker limit (64 by default), bounded account snapshots, 20-row account pages, a minimal `/dashboard/healthz` probe, and cache headers for public static assets.
+- Daily root-only archives of dashboard history data, retained for 30 days.
 
 ## Requirements
 
@@ -44,6 +46,7 @@ Check the service and its logs:
 ```bash
 sudo systemctl status kennet-web-dashboard --no-pager
 sudo journalctl -u kennet-web-dashboard -n 50 --no-pager
+curl -fsS https://<primary-domain>/dashboard/healthz
 ```
 
 To change the administrator password:
@@ -59,6 +62,46 @@ sudo KENNET_WEB_CONFIG=/etc/kennet-web-dashboard/auth.json python3 /opt/kennet-w
 - The dashboard service listens only on `127.0.0.1:8765` and requires root privileges to manage KEN-NET services. External access is through HTTPS, HAProxy, and Nginx. Do not expose port 8765 directly to the internet.
 - The installer routes TLS connections advertising HTTP/2 to KEN-NET's Nginx TLS listener and keeps other connections on their existing routes. It validates both Nginx and HAProxy before reloading.
 - The application makes no external service calls and loads no fonts or libraries from a CDN.
+- This application has no relational database: KEN-NET account records are managed by the existing protocol managers and stored in their existing files. SQL indexes, SQL connection pooling, and SQL query projection do not apply. Account search still scans the manager snapshot; the API returns at most 20 selected display fields per page. Moving account state into another database would risk changing KEN-NET's existing protocol behavior.
+- Account/session snapshots are cached for up to 10 seconds and the dashboard overview for up to 15 seconds. Changes made through the dashboard invalidate those caches. Historical traffic is still sampled once per minute and is not reduced by this request cache.
+- WireGuard sessions are read with one `wg show <interface> dump` per interface rather than starting one subprocess per peer. Other protocol/session reporting paths are unchanged.
+- `/dashboard/healthz` is a deliberately minimal, unauthenticated uptime probe. It only reports process/storage readiness and does not reveal host or account details.
+- Static assets are served from this server with a one-hour browser cache and stale-while-revalidate. The three largest frequently displayed images now use WebP (about 1.96 MB combined before, 0.30 MB after). No CDN is configured: this private control panel has no user file upload, and a third-party CDN would add an external dependency and expose admin asset requests.
+- The daily backup timer archives only dashboard history (`metrics.jsonl`, `events.jsonl`, and `account_last_seen.json`) into `/var/backups/kennet-web-dashboard`, mode 0700/0600, with 30-day retention. There is no database, and these local archives do not protect against loss of the VPS. Store a copy off-server for disaster recovery. They do not back up KEN-NET protocol/account configuration.
+- Managed service restart work already runs asynchronously. The project has no email, report-generation, or AI API integration to move into a job queue or cache. Repeated AI responses therefore have no applicable endpoint.
+- Sentry requires an operator-owned DSN and a configured SDK/package. No DSN is present, so errors continue to be recorded in the service journal; a Sentry account cannot be wired or verified without that destination.
+- The worker cap limits thread growth, not total capacity. Above the cap, requests receive HTTP 503 with `Retry-After: 2`, allowing the reverse proxy/client to retry instead of exhausting memory with unbounded threads.
+
+### Daily backup and restore drill
+
+Confirm that the daily job is enabled and inspect its last run:
+
+```bash
+sudo systemctl list-timers kennet-web-dashboard-backup.timer
+sudo systemctl start kennet-web-dashboard-backup.service
+sudo ls -l /var/backups/kennet-web-dashboard
+```
+
+Test restore without touching the running dashboard:
+
+```bash
+sudo install -d -m 0700 /root/kennet-dashboard-restore-test
+sudo tar -tzf /var/backups/kennet-web-dashboard/dashboard-YYYYMMDDTHHMMSSZ.tar.gz
+sudo tar -xzf /var/backups/kennet-web-dashboard/dashboard-YYYYMMDDTHHMMSSZ.tar.gz -C /root/kennet-dashboard-restore-test
+sudo find /root/kennet-dashboard-restore-test -maxdepth 1 -type f -printf '%f %s bytes\n'
+```
+
+Replace the timestamp with an existing archive. A production history restore should first copy the current files elsewhere, stop `kennet-web-dashboard`, extract to `/var/lib/kennet-web-dashboard`, enforce root ownership and mode 0600, then start the service and check `/dashboard/healthz`.
+
+### Isolated 500-client load probe
+
+`load_test.py` sends only GET requests to `/dashboard/healthz`; it does not log in or mutate accounts. Run it against staging or loopback first:
+
+```bash
+python3 load_test.py https://<staging-domain>/dashboard/healthz --users 500
+```
+
+The report includes HTTP status counts and median/p95/p99/max latency. HTTP 503 responses represent controlled backpressure at the configured worker limit, not successful service capacity. This probe tests HTTP admission and health response only; it is not a benchmark of account creation, session enumeration, or protocol throughput.
 
 ## Local development
 

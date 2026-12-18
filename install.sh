@@ -77,11 +77,11 @@ install -o root -g root -m 0644 "${SOURCE}/static/sidebar-royal.css" "${DEST}/st
 install -o root -g root -m 0644 "${SOURCE}/static/resources-card.css" "${DEST}/static/resources-card.css"
 install -o root -g root -m 0644 "${SOURCE}/static/connections-chart.css" "${DEST}/static/connections-chart.css"
 install -o root -g root -m 0644 "${SOURCE}/static/login-premium.css" "${DEST}/static/login-premium.css"
-install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-reference.png" "${DEST}/static/welcome-banner-reference.png"
+install -o root -g root -m 0644 "${SOURCE}/static/welcome-banner-reference.webp" "${DEST}/static/welcome-banner-reference.webp"
 install -o root -g root -m 0644 "${SOURCE}/static/logo.svg" "${DEST}/static/logo.svg"
 install -o root -g root -m 0644 "${SOURCE}/static/ken-net-logo.png" "${DEST}/static/ken-net-logo.png"
-install -o root -g root -m 0644 "${SOURCE}/static/ken-net-symbol.png" "${DEST}/static/ken-net-symbol.png"
-install -o root -g root -m 0644 "${SOURCE}/static/sidebar-brand.png" "${DEST}/static/sidebar-brand.png"
+install -o root -g root -m 0644 "${SOURCE}/static/ken-net-symbol.webp" "${DEST}/static/ken-net-symbol.webp"
+install -o root -g root -m 0644 "${SOURCE}/static/sidebar-brand.webp" "${DEST}/static/sidebar-brand.webp"
 install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-home.png" "${DEST}/static/sidebar-icon-home.png"
 install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-accounts.png" "${DEST}/static/sidebar-icon-accounts.png"
 install -o root -g root -m 0644 "${SOURCE}/static/sidebar-icon-vpn-settings.png" "${DEST}/static/sidebar-icon-vpn-settings.png"
@@ -115,6 +115,7 @@ Environment=KENNET_WEB_DATA=/var/lib/kennet-web-dashboard
 Environment=KENNET_WEB_HOST=127.0.0.1
 Environment=KENNET_WEB_PORT=8765
 Environment=KENNET_WEB_COOKIE_SECURE=1
+Environment=KENNET_WEB_MAX_WORKERS=64
 ExecStart=/usr/bin/python3 ${DEST}/app.py
 Restart=on-failure
 RestartSec=3
@@ -130,6 +131,10 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 WantedBy=multi-user.target
 EOF
 chmod 0644 "${UNIT}"
+
+install -o root -g root -m 0750 "${SOURCE}/backup.sh" /usr/local/sbin/kennet-web-dashboard-backup
+install -o root -g root -m 0644 "${SOURCE}/kennet-web-dashboard-backup.service" /etc/systemd/system/kennet-web-dashboard-backup.service
+install -o root -g root -m 0644 "${SOURCE}/kennet-web-dashboard-backup.timer" /etc/systemd/system/kennet-web-dashboard-backup.timer
 
 BACKUP="${SITE}.bak.$(date +%Y%m%d%H%M%S)"
 HAPROXY_BACKUP="${HAPROXY}.bak.dashboard.$(date +%Y%m%d%H%M%S)"
@@ -201,6 +206,7 @@ fi
 
 systemctl daemon-reload
 systemctl enable --now kennet-web-dashboard.service
+systemctl enable --now kennet-web-dashboard-backup.timer
 systemctl restart kennet-web-dashboard.service
 if ! systemctl reload haproxy.service; then
   cp -a "${BACKUP}" "${SITE}"

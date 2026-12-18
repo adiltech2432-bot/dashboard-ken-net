@@ -1,0 +1,10 @@
+[Unit]
+Description=Create a root-only backup of KEN-NET dashboard history
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/local/sbin/kennet-web-dashboard-backup

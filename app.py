@@ -64,12 +64,20 @@ _sessions: dict[str, dict[str, object]] = {}
 _login_attempts: dict[str, list[float]] = {}
 _auth_lock = threading.RLock()
 _sample_lock = threading.Lock()
+_events_lock = threading.Lock()
+_accounts_lock = threading.Lock()
 _last_net: tuple[int, int, float] | None = None
 _last_cpu: tuple[int, int] | None = None
 _last_sample = 0.0
 _last_metrics_compact = 0.0
 METRICS_COMPACT_INTERVAL = 24 * 60 * 60
+EVENTS_RETENTION_SECONDS = 30 * 24 * 60 * 60
+_last_events_prune = 0.0
 _cache_lock = threading.Lock()
+_overview_refresh_lock = threading.Lock()
+_account_cache: tuple[float, list[dict]] | None = None
+ACCOUNT_CACHE_TTL = 10
+OVERVIEW_CACHE_TTL = 15
 _metrics_cache_lock = threading.Lock()
 _metrics_cache_signature: tuple[str, int, int, int] | None = None
 _metrics_cache_rows: tuple[tuple[float, int, int, float, float, int | None], ...] = ()
@@ -133,9 +141,9 @@ def _audit(action: str, *, protocol: str = "", username: str = "", result: str =
     DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     entry = {"time": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
              "action": action[:80], "protocol": protocol, "username": username[:32], "result": result}
-    with _sample_lock:
-        existing = EVENTS_PATH.read_text(encoding="utf-8").splitlines()[-999:] if EVENTS_PATH.exists() else []
-        EVENTS_PATH.write_text("\n".join([*existing, json.dumps(entry, ensure_ascii=False)]) + "\n", encoding="utf-8")
+    with _events_lock:
+        with EVENTS_PATH.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n")
         os.chmod(EVENTS_PATH, 0o600)
 
 
@@ -252,9 +260,40 @@ def _metrics_worker() -> None:
                 sample["online_available"] = False
                 sample["online_sessions"] = None
             _persist_sample(sample)
+            _prune_old_events()
         except (OSError, ValueError, IndexError, KeyError):
             pass
         time.sleep(60)
+
+
+def _prune_old_events() -> None:
+    """Compact event history daily and retain the latest 30 days only."""
+    global _last_events_prune
+    now = time.monotonic()
+    if now - _last_events_prune < 24 * 60 * 60:
+        return
+    cutoff = time.time() - EVENTS_RETENTION_SECONDS
+    with _events_lock:
+        if not EVENTS_PATH.exists():
+            _last_events_prune = now
+            return
+        retained = []
+        for line in EVENTS_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+                stamp = dt.datetime.fromisoformat(row["time"]).timestamp()
+                if stamp >= cutoff:
+                    retained.append(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+            except (KeyError, TypeError, ValueError):
+                continue
+        temporary = EVENTS_PATH.with_name(f".{EVENTS_PATH.name}.{secrets.token_hex(6)}")
+        try:
+            temporary.write_text("\n".join(retained) + ("\n" if retained else ""), encoding="utf-8")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, EVENTS_PATH)
+        finally:
+            temporary.unlink(missing_ok=True)
+        _last_events_prune = now
 
 
 def start_metrics() -> None:
@@ -273,7 +312,26 @@ def _service_state(unit: str) -> str:
         return "unknown"
 
 
-def _all_accounts() -> list[dict]:
+def _wireguard_live_peers(interface: str) -> dict[str, bool]:
+    """Read one interface snapshot and map peer public keys to live handshakes."""
+    result = subprocess.run(["wg", "show", interface, "dump"], capture_output=True, text=True,
+                            check=False, timeout=3)
+    if result.returncode:
+        raise RuntimeError("تعذر قراءة حالة WireGuard")
+    now = time.time()
+    peers = {}
+    for row in result.stdout.splitlines()[1:]:
+        fields = row.split("\t")
+        if len(fields) > 4:
+            try:
+                handshake = int(fields[4])
+            except ValueError:
+                continue
+            peers[fields[0]] = handshake > 0 and now - handshake < 180
+    return peers
+
+
+def _load_all_accounts() -> list[dict]:
     services, _ = _modules()
     raw = services.state().get("accounts", {})
     records = []
@@ -304,10 +362,16 @@ def _all_accounts() -> list[dict]:
         peers = wireguard_manager.list_peers()
         wg_measured = True
         wg_counts = {}
+        interfaces: dict[str, dict[str, bool] | None] = {}
         for username, item in peers.items():
+            interface = str(item.get("interface", "wg0"))
             try:
-                connected = bool(wireguard_manager.peer_details(item.get("interface", "wg0"), username).get("connected"))
+                if interface not in interfaces:
+                    interfaces[interface] = _wireguard_live_peers(interface)
+                live = interfaces[interface]
+                connected = bool(live is not None and live.get(str(item.get("public_key", "")), False))
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                interfaces[interface] = None
                 wg_counts[username] = None
             else:
                 wg_counts[username] = int(connected)
@@ -363,6 +427,18 @@ def _all_accounts() -> list[dict]:
     return sorted(records, key=lambda x: (x["protocol"], x["username"].casefold()))
 
 
+def _all_accounts() -> list[dict]:
+    """Cache the expensive account/session snapshot to coalesce concurrent reads."""
+    global _account_cache
+    now = time.monotonic()
+    with _accounts_lock:
+        if _account_cache and now - _account_cache[0] < ACCOUNT_CACHE_TTL:
+            return _account_cache[1]
+        rows = _load_all_accounts()
+        _account_cache = (time.monotonic(), rows)
+        return rows
+
+
 def _account_page(accounts: list[dict], params: dict[str, list[str]]) -> dict:
     """Filter account rows and return one bounded page for the dashboard."""
     total_accounts = len(accounts)
@@ -386,15 +462,18 @@ def _account_page(accounts: list[dict], params: dict[str, list[str]]) -> dict:
         accounts = [account for account in accounts if account.get("status") != "EXPIRED" and
                     account.get("days_remaining") is not None and 0 <= int(account["days_remaining"]) <= 3]
     try:
-        page_size = min(100, max(1, int(params.get("page_size", ["50"])[0])))
+        page_size = min(20, max(1, int(params.get("page_size", ["20"])[0])))
         page = max(1, int(params.get("page", ["1"])[0]))
     except (ValueError, TypeError):
-        page_size, page = 50, 1
+        page_size, page = 20, 1
     matched_total = len(accounts)
     page_count = max(1, (matched_total + page_size - 1) // page_size)
     page = min(page, page_count)
     start = (page - 1) * page_size
-    return {"accounts": accounts[start:start + page_size], "protocol_counts": protocol_counts,
+    list_fields = ("username", "protocol", "protocol_label", "trial", "status", "connections",
+                   "days_remaining", "expires_at", "last_seen")
+    page_rows = [{key: account.get(key) for key in list_fields} for account in accounts[start:start + page_size]]
+    return {"accounts": page_rows, "protocol_counts": protocol_counts,
             "total": total_accounts,
             "matched_total": matched_total, "page": page, "page_size": page_size,
             "page_count": page_count}
@@ -444,8 +523,19 @@ def _external_record(username: str, protocol: str, item: dict, source: str) -> d
 def _overview(force: bool = False) -> dict:
     global _overview_cache
     with _cache_lock:
-        if not force and _overview_cache and time.monotonic() - _overview_cache[0] < 5:
+        if not force and _overview_cache and time.monotonic() - _overview_cache[0] < OVERVIEW_CACHE_TTL:
             return _overview_cache[1]
+    # Single-flight expensive snapshots: a burst of simultaneous dashboard
+    # requests performs one system/account scan instead of one scan per thread.
+    with _overview_refresh_lock:
+        with _cache_lock:
+            if not force and _overview_cache and time.monotonic() - _overview_cache[0] < OVERVIEW_CACHE_TTL:
+                return _overview_cache[1]
+        return _build_overview()
+
+
+def _build_overview() -> dict:
+    global _overview_cache
     services, panel = _modules()
     state = services.state()
     accounts = _all_accounts()
@@ -533,10 +623,20 @@ def _service_label(unit: str) -> str:
 
 def _read_events() -> list[dict]:
     result = []
-    for line in (EVENTS_PATH.read_text(encoding="utf-8").splitlines()[-1000:] if EVENTS_PATH.exists() else []):
+    cutoff = time.time() - EVENTS_RETENTION_SECONDS
+    with _events_lock:
+        if EVENTS_PATH.exists():
+            with EVENTS_PATH.open("r", encoding="utf-8") as stream:
+                lines = deque(stream, maxlen=10000)
+        else:
+            lines = ()
+    for line in lines:
         try:
-            result.append(json.loads(line))
-        except ValueError:
+            row = json.loads(line)
+            stamp = dt.datetime.fromisoformat(row["time"]).timestamp()
+            if stamp >= cutoff:
+                result.append(row)
+        except (KeyError, TypeError, ValueError):
             continue
     return result
 
@@ -559,7 +659,7 @@ def _metrics(range_name: str, online_range: str | None = None) -> dict:
         raise ValueError("نطاق الرسم غير صالح")
     now = time.time()
     online_range = online_range or range_name
-    online_count, online_seconds = {"24h": (24, 3600), "30d": (30, 86400)}.get(online_range, (0, 0))
+    online_count, online_seconds = {"24h": (24, 3600), "7d": (7, 86400), "30d": (30, 86400)}.get(online_range, (0, 0))
     if not online_count:
         raise ValueError("نطاق إحصائيات المتصلين غير صالح")
 
@@ -942,7 +1042,9 @@ def _change_password(username: str, password: str) -> str:
 
 
 def _invalidate() -> None:
-    global _overview_cache
+    global _overview_cache, _account_cache
+    with _accounts_lock:
+        _account_cache = None
     with _cache_lock:
         _overview_cache = None
 
@@ -952,14 +1054,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def log_message(self, fmt, *args):
-        # Never write request bodies, query values or secrets to stdout/journal.
-        sys.stderr.write("%s - %s\n" % (self.log_date_time_string(), fmt % args))
+        # Avoid one journal write per successful poll, and never log query text.
+        status = 0
+        try:
+            status = int(args[1]) if len(args) > 1 else 0
+        except (TypeError, ValueError):
+            pass
+        if status < 400:
+            return
+        request_line = str(args[0]) if args else "request failed"
+        parts = request_line.split()
+        path = urlparse(parts[1]).path if len(parts) > 1 else "-"
+        sys.stderr.write("%s - HTTP %s %s\n" % (self.log_date_time_string(), status, path))
 
-    def _headers(self, status: int = 200, content_type: str = "application/json; charset=utf-8", length: int = 0):
+    def _headers(self, status: int = 200, content_type: str = "application/json; charset=utf-8", length: int = 0,
+                 cache_control: str = "no-store"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -967,9 +1080,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         self.end_headers()
 
-    def _send(self, value: object, status: int = 200, content_type: str = "application/json; charset=utf-8"):
+    def _send(self, value: object, status: int = 200, content_type: str = "application/json; charset=utf-8",
+              cache_control: str = "no-store"):
         data = value if isinstance(value, bytes) else _json_bytes(value)
-        self._headers(status, content_type, len(data))
+        self._headers(status, content_type, len(data), cache_control)
         self.wfile.write(data)
 
     def _body(self) -> dict:
@@ -1028,8 +1142,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return None
         return session
 
+    def setup(self):
+        super().setup()
+        self.request.settimeout(10)
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/healthz":
+            healthy = DATA_DIR.is_dir() and os.access(DATA_DIR, os.W_OK)
+            self._send({"status": "ok" if healthy else "degraded"},
+                       HTTPStatus.OK if healthy else HTTPStatus.SERVICE_UNAVAILABLE,
+                       cache_control="no-store")
+            return
         if path.startswith("/api/"):
             session = self._require_auth()
             if session is None:
@@ -1078,9 +1202,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             asset = STATIC / "index.html"
         elif path in {
             "/app.js", "/i18n.js", "/styles.css", "/royal-theme.css",
-            "/welcome-banner-depth.css", "/resources-card.css", "/connections-chart.css", "/login-premium.css", "/welcome-banner-reference.png",
-            "/logo.svg", "/ken-net-logo.png", "/ken-net-symbol.png", "/world-map.svg",
-            "/sidebar-royal.css", "/sidebar-brand.png", "/sidebar-icon-home.png",
+            "/welcome-banner-depth.css", "/resources-card.css", "/connections-chart.css", "/login-premium.css", "/welcome-banner-reference.webp",
+            "/logo.svg", "/ken-net-logo.png", "/ken-net-symbol.webp", "/world-map.svg",
+            "/sidebar-royal.css", "/sidebar-brand.webp", "/sidebar-icon-home.png",
             "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
             "/sidebar-system-shield.png", "/sidebar-online-indicator.png", "/sidebar-vip-crown.png",
         }:
@@ -1091,7 +1215,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not asset.is_file():
             self._send(b"Dashboard assets are missing", HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8")
             return
-        self._send(asset.read_bytes(), content_type=mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
+        content_type = mimetypes.guess_type(asset.name)[0] or ("image/webp" if asset.suffix.casefold() == ".webp" else "application/octet-stream")
+        self._send(asset.read_bytes(), content_type=content_type,
+                   cache_control="no-store" if asset.name == "index.html" else "public, max-age=3600, stale-while-revalidate=86400")
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -1410,10 +1536,40 @@ def _run_managed_restart_job(job_id: str, units: list[str]) -> None:
         _settings_jobs[job_id] = current
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Keep a burst of clients from creating unbounded Python worker threads."""
+    daemon_threads = True
+    request_queue_size = 256
+
+    def __init__(self, server_address, request_handler, max_workers: int = 64):
+        self.request_slots = threading.BoundedSemaphore(max(8, min(512, int(max_workers))))
+        super().__init__(server_address, request_handler)
+
+    def process_request(self, request, client_address):
+        if not self.request_slots.acquire(blocking=False):
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 2\r\nContent-Length: 0\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.request_slots.release()
+
+
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
     start_metrics()
-    server = ThreadingHTTPServer((host, port), DashboardHandler)
-    server.daemon_threads = True
+    max_workers = int(os.environ.get("KENNET_WEB_MAX_WORKERS", "64"))
+    server = BoundedThreadingHTTPServer((host, port), DashboardHandler, max_workers=max_workers)
     server.serve_forever(poll_interval=0.5)
 
 

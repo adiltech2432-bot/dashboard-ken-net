@@ -21,7 +21,7 @@
     dnstt:'<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17m-17 6h17M12 3c2.2 2.4 3.2 5.4 3.2 9s-1 6.6-3.2 9c-2.2-2.4-3.2-5.4-3.2-9S9.8 5.4 12 3z"/>'
   };
   const protocolIcon = protocol => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${protocolIcons[protocol]||protocolIcons.all}</svg>`;
-  const state = {csrf:'', page:'overview', ready:false, range:'24h', connectionRange:'24h', trafficSamples:[], trafficSampleInterval:60, connectionSamples:[], accounts:[], filter:'all', accountStatus:'', search:'', accountPage:1, accountPageSize:50, accountPageCount:1, accountMatched:0, accountTotal:0, accountSearchTimer:null, accountRequestId:0, toastTimer:null, refreshTimer:null, clockTimer:null, modal:null};
+  const state = {csrf:'', page:'overview', ready:false, range:'24h', connectionRange:'24h', trafficSamples:[], trafficSampleInterval:60, connectionSamples:[], accounts:[], filter:'all', accountStatus:'', search:'', accountPage:1, accountPageSize:20, accountPageCount:1, accountMatched:0, accountTotal:0, accountSearchTimer:null, accountRequestId:0, toastTimer:null, refreshTimer:null, clockTimer:null, modal:null};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const fmtBytes = value => {let n=Number(value||0),u=['B','KB','MB','GB','TB'],i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=100?Math.round(n):n.toFixed(1)} ${u[i]}`};
   const fmtRate = value => {const mbps=Math.max(0,Number(value||0))*8/1_000_000;const digits=mbps>=100?0:mbps>=10?1:mbps>=0.1?2:mbps>0?3:2;return `${mbps.toFixed(digits)} Mbps`};

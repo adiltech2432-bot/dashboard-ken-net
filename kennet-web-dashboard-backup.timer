@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily KEN-NET dashboard history backup
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=kennet-web-dashboard-backup.service
+
+[Install]
+WantedBy=timers.target
