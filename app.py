@@ -1084,7 +1084,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
               cache_control: str = "no-store"):
         data = value if isinstance(value, bytes) else _json_bytes(value)
         self._headers(status, content_type, len(data), cache_control)
-        self.wfile.write(data)
+        if not getattr(self, "_head_only", False):
+            self.wfile.write(data)
 
     def _body(self) -> dict:
         try:
@@ -1218,6 +1219,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         content_type = mimetypes.guess_type(asset.name)[0] or ("image/webp" if asset.suffix.casefold() == ".webp" else "application/octet-stream")
         self._send(asset.read_bytes(), content_type=content_type,
                    cache_control="no-store" if asset.name == "index.html" else "public, max-age=3600, stale-while-revalidate=86400")
+
+    def do_HEAD(self):
+        """Return GET metadata without a body for probes and asset validation."""
+        self._head_only = True
+        self.do_GET()
 
     def do_POST(self):
         path = urlparse(self.path).path

@@ -38,6 +38,10 @@ class PrefixedHandler(app.DashboardHandler):
         self._strip_prefix()
         super().do_DELETE()
 
+    def do_HEAD(self):
+        self._strip_prefix()
+        super().do_HEAD()
+
 
 class DashboardSecurityTests(unittest.TestCase):
     def setUp(self):
@@ -211,6 +215,10 @@ class DashboardSecurityTests(unittest.TestCase):
         compressed_symbol = self.request("/ken-net-symbol.webp")
         self.assertEqual(compressed_symbol.status, 200)
         self.assertEqual(compressed_symbol.headers.get_content_type(), "image/webp")
+        head = self.request("/welcome-banner-reference.webp", method="HEAD")
+        self.assertEqual(head.status, 200)
+        self.assertEqual(head.read(), b"")
+        self.assertEqual(head.headers.get_content_type(), "image/webp")
         for asset in (
             "/sidebar-royal.css", "/sidebar-brand.webp", "/sidebar-icon-home.png",
             "/sidebar-icon-accounts.png", "/sidebar-icon-vpn-settings.png",
